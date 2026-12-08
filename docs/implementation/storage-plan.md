@@ -1,5 +1,7 @@
 # Fase 4 de producto — Storage — plan y decisiones
 
+> **Documento histórico (2026-12-07).** Describe capacidades que ya no forman parte de la superficie soportada. El código se conserva pero está apagado por defecto (`DOMIBASE_ENABLE_LEGACY_MODULES=false`). Ver `docs/implementation/scope-matrix.md`.
+
 > **Estado (2026-11-17): implementada y verificada.** Backend, SDK y demo Astro completos.
 > 152 tests backend en verde (97 unitarios + 49 integración + 6 seguridad; 11 de integración
 > de Storage) y 66 tests del SDK en verde. La demo de Astro compila (`npm run build`).

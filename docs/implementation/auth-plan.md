@@ -1,5 +1,7 @@
 # Fase 2 de producto — Auth — plan y decisiones
 
+> **Documento histórico (2026-12-07).** Describe capacidades que ya no forman parte de la superficie soportada. El código se conserva pero está apagado por defecto (`DOMIBASE_ENABLE_LEGACY_MODULES=false`). Ver `docs/implementation/scope-matrix.md`.
+
 ## Objetivo
 Usuarios finales **por proyecto** con registro, login, logout y refresh, contraseñas con **Argon2id**, **JWT asimétrico**, **refresh tokens rotatorios y revocables**, y contexto de usuario autenticado aplicado a RLS (`authenticated`). Nada de Auth como mock: todo contra PostgreSQL real.
 

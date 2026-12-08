@@ -1,3 +1,4 @@
+using DomiBase.Application.Configuration;
 using DomiBase.Infrastructure.Configuration;
 using Microsoft.AspNetCore.Mvc.Testing;
 
@@ -58,6 +59,13 @@ public class DomiBaseWebApplicationFactory : WebApplicationFactory<Program>
         SetEnvironmentVariable("BACKUP_ROOT", BackupRoot);
         SetEnvironmentVariable("BACKUP_TOOL_MODE", "docker");
         SetEnvironmentVariable("BACKUP_DOCKER_CONTAINER", "domibase-postgres");
+
+        // Retired capabilities are disabled unless the process explicitly enables them.
+        // The legacy suite runs with DOMIBASE_ENABLE_LEGACY_MODULES=true in the environment.
+        if (Environment.GetEnvironmentVariable(LegacyModules.ConfigurationKey) is null)
+        {
+            SetEnvironmentVariable(LegacyModules.ConfigurationKey, "false");
+        }
 
         if (overrides is not null)
         {

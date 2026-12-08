@@ -17,7 +17,7 @@ const starterSql = "SELECT current_database() AS base, current_user AS rol";
 
 function cellText(value: unknown): string {
   if (value === null || value === undefined) {
-    return "—";
+    return "-";
   }
   if (typeof value === "string") {
     return value;
@@ -29,9 +29,8 @@ function cellText(value: unknown): string {
 }
 
 /**
- * Administrative query console. Only read-only statements reach the Control API; the server
- * enforces the transaction mode, row cap, timeout and audit trail. The SQL itself is never
- * logged or stored by the server.
+ * Administrative SQL console for a project database. The statement runs as the project owner
+ * through the Control API with timeout/row cap and an audit trail (no SQL text stored).
  */
 export function SqlSection({ client, project }: SqlSectionProps) {
   const [sql, setSql] = useState(starterSql);
@@ -97,7 +96,7 @@ export function SqlSection({ client, project }: SqlSectionProps) {
           <h2 id="sql-heading" className="leaf__title">SQL</h2>
           <p className="leaf__subtitle">
             {project
-              ? `${project.slug} · consultas acotadas de solo lectura`
+              ? `${project.slug} · consola SQL del proyecto`
               : "Selecciona un proyecto en el cuaderno."}
           </p>
         </div>
@@ -113,10 +112,9 @@ export function SqlSection({ client, project }: SqlSectionProps) {
 
       {ready ? (
         <>
-          <Notice title="Solo lectura">
-            El servidor acepta exclusivamente una sentencia <code>SELECT</code> o <code>WITH</code>, la ejecuta
-            en una transacción de solo lectura como propietario del proyecto y aplica límite de filas y timeout.
-            La sentencia no se guarda ni se escribe en la auditoría.
+          <Notice title="Consola administrativa">
+            Ejecuta una sola sentencia SQL en la base de datos del proyecto (por ejemplo <code>SELECT</code>, <code>CREATE TABLE</code>, <code>ALTER TABLE</code>, <code>INSERT</code> o <code>UPDATE</code>).
+            Se aplica como propietario del proyecto con límite de filas y timeout. La sentencia no se guarda en la auditoría.
           </Notice>
 
           <form className="form sql-form" onSubmit={handleSubmit} noValidate>
@@ -133,7 +131,7 @@ export function SqlSection({ client, project }: SqlSectionProps) {
                 aria-describedby="sql-help"
               />
               <p id="sql-help" className="sql-help">
-                Una sola sentencia; se descartan comentarios y literales para la validación. Máximo 8.000 caracteres.
+                Una sola sentencia por ejecución. Máximo 8.000 caracteres. Usa <code>RETURNING</code> si quieres ver filas de un <code>INSERT</code>/<code>UPDATE</code>/<code>DELETE</code>.
               </p>
             </div>
             <div className="field">

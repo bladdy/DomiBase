@@ -1,5 +1,7 @@
 # Informe de inspección inicial — DomiBase
 
+> **Documento histórico (2026-12-07).** Describe capacidades que ya no forman parte de la superficie soportada. El código se conserva pero está apagado por defecto (`DOMIBASE_ENABLE_LEGACY_MODULES=false`). Ver `docs/implementation/scope-matrix.md`.
+
 **Fecha:** 2026-11-16  
 **Alcance:** inspección inicial exclusivamente de lectura (sin instalación de paquetes, sin creación de contenedores, sin modificación de servicios existentes ni implementación).
 

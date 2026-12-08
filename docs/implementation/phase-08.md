@@ -1,5 +1,7 @@
 # Fase 8 — Preparación de la imagen de la API — completada
 
+> **Documento histórico (2026-12-07).** Describe capacidades que ya no forman parte de la superficie soportada. El código se conserva pero está apagado por defecto (`DOMIBASE_ENABLE_LEGACY_MODULES=false`). Ver `docs/implementation/scope-matrix.md`.
+
 ## Objetivo
 Preparar el empaquetado de la futura imagen `bladdy34/domibase-api:0.1.0` con un Dockerfile multi-stage reproducible, usuario no root, healthcheck y contexto de build limpio. **La imagen no se ha construido ni publicado.**
 

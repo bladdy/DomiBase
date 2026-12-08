@@ -7,6 +7,7 @@ namespace DomiBase.SecurityTests;
 /// Backup administration must remain exclusively in the Control Plane: public keys never
 /// grant access, runtime routes never expose it, and errors never echo configured secrets.
 /// </summary>
+[Trait("Category", "Legacy")]
 public class BackupSecurityTests(SecurityWebApplicationFactory factory)
     : IClassFixture<SecurityWebApplicationFactory>
 {

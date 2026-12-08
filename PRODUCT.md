@@ -20,7 +20,7 @@ Un único host ASP.NET Core con Control Plane y Runtime Plane separados; Postgre
 
 ## Operating Context
 
-Desarrollo local en Windows: solo PostgreSQL corre en Docker en `127.0.0.1:5433`; la API, el panel, el SDK, el ejemplo y los tests corren directamente. Objetivo posterior: Ubuntu con Docker Engine y proxy externo. No se construyen imágenes ni se despliega al homelab sin aprobación explícita.
+Desarrollo local en Windows con dos modos: stack completo en Docker (PostgreSQL + API + panel) o solo PostgreSQL en Docker con la API, el panel, el SDK, el ejemplo y los tests en Windows. PostgreSQL escucha en `127.0.0.1:5433`. Las imágenes se construyen localmente sin publicarse; el despliegue al homelab requiere aprobación explícita. Objetivo posterior: Ubuntu con Docker Engine y proxy externo.
 
 ## Capabilities and Constraints
 
@@ -30,7 +30,7 @@ Desarrollo local en Windows: solo PostgreSQL corre en Docker en `127.0.0.1:5433`
 - **Table Editor:** crear/eliminar tablas; columnas con tipos PostgreSQL allowlisted, PK/FK/NOT NULL/UNIQUE/DEFAULT/IDENTITY; crear/eliminar columnas; activar políticas RLS mínimas de SELECT/INSERT para `anon`; CRUD de registros con buscar/filtrar/ordenar/paginar.
 - **Conexión:** URL de la API, clave pública (visible completa solo al crearla), metadatos PostgreSQL no secretos, configuración JSON y ejemplo SDK.
 - **Navegación:** global solo Proyectos; dentro de proyecto solo Resumen, Table Editor, Conexión y Volver a proyectos.
-- Retirados de UI/navegación y documentación activa: Auth de usuarios finales, Storage, Realtime, Functions, Advisors, Observability, Integrations, Branching, SQL Editor, migraciones, backups, auditoría, buckets, organizaciones, facturación, planes y clientes SaaS. El código backend/shared de esas capacidades se conserva mientras no afecte al alcance.
+- Retirados de UI/navegación y documentación activa: Auth de usuarios finales, Storage, Realtime, Functions, Advisors, Observability, Integrations, Branching, SQL Editor, migraciones, backups, auditoría, buckets, organizaciones, facturación, planes y clientes SaaS. El código backend/shared de esas capacidades se conserva, pero está **apagado por defecto** (`DOMIBASE_ENABLE_LEGACY_MODULES=false`): sus rutas no se mapean y responden 404. Ver `docs/implementation/scope-matrix.md`.
 - Las escrituras del editor pasan por Control Plane; la clave pública nunca se expone en el navegador salvo la que el propio propietario crea en la pantalla Conexión.
 - Sesión en `sessionStorage`; nunca en `localStorage`, URL ni bundle. CORS no es autorización.
 - React + Vite + TypeScript estricto en `frontend/admin`.

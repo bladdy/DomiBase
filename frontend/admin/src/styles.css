@@ -175,11 +175,10 @@ code {
 }
 
 .topbar__mark {
+  display: block;
   inline-size: 1.1rem;
   block-size: 1.1rem;
-  border-radius: var(--radius-sm);
-  background: var(--accent);
-  clip-path: polygon(0 0, 100% 0, 100% 28%, 34% 28%, 34% 100%, 0 100%);
+  color: var(--accent);
 }
 
 .topbar__crumbs {
@@ -475,11 +474,23 @@ code {
   display: flex;
   min-inline-size: 0;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0.4rem;
 }
 
+.field__row > input,
+.field__row > select,
+.field__row > textarea {
+  flex: 1 1 10rem;
+  min-inline-size: 0;
+}
+
+.field__row > .button {
+  flex: 0 0 auto;
+}
+
 .sql-form {
-  align-items: flex-start;
+  align-items: flex-end;
 }
 
 .sql-form .field--sql {
@@ -489,7 +500,7 @@ code {
 
 textarea.sql-editor {
   inline-size: 100%;
-  min-block-size: 10rem;
+  min-block-size: 20rem;
   padding: 0.75rem 0.85rem;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
@@ -523,7 +534,7 @@ input,
 select,
 textarea {
   min-inline-size: 0;
-  min-block-size: max(var(--target-size), 2.1rem);
+  min-block-size: max(var(--target-size), 2.25rem);
   padding: 0.42rem 0.6rem;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
@@ -531,6 +542,7 @@ textarea {
   color: var(--text);
   font: inherit;
   font-size: 0.82rem;
+  line-height: 1.3;
   transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 
@@ -567,8 +579,8 @@ input[type="checkbox"] {
 
 .button {
   display: inline-flex;
-  min-inline-size: max(var(--target-size), 2.1rem);
-  min-block-size: max(var(--target-size), 2.1rem);
+  min-inline-size: max(var(--target-size), 2.25rem);
+  min-block-size: max(var(--target-size), 2.25rem);
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
@@ -627,6 +639,24 @@ input[type="checkbox"] {
   min-block-size: max(var(--target-size), 1.85rem);
   padding: 0.28rem 0.55rem;
   font-size: 0.74rem;
+}
+
+.field > .button,
+.form > .button {
+  align-self: flex-end;
+}
+
+.field--check {
+  min-inline-size: 8.5rem;
+}
+
+.check-row {
+  display: inline-flex;
+  min-block-size: max(var(--target-size), 2.25rem);
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--text);
+  font-size: 0.82rem;
 }
 
 .button:disabled {
@@ -1201,12 +1231,11 @@ input[type="checkbox"] {
 }
 
 .gate__mark {
+  display: block;
   inline-size: 1.85rem;
   block-size: 1.85rem;
   margin-block: 1.6rem 0.9rem;
-  border-radius: var(--radius-sm);
-  background: var(--accent);
-  clip-path: polygon(0 0, 100% 0, 100% 28%, 34% 28%, 34% 100%, 0 100%);
+  color: var(--accent);
 }
 
 .gate__brand {
@@ -1838,4 +1867,16 @@ textarea {
 textarea:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 1px;
+}
+/* Responsive tweaks */
+@media (max-width: 720px) {
+  .topbar {
+    flex-wrap: wrap;
+    gap: 0.5rem 0.75rem;
+    padding: 0.65rem 0.9rem;
+  }
+  .topbar__trail { order: 3; flex-basis: 100%; }
+  .leaf__content { padding: 1rem; }
+  .section-head { flex-direction: column; align-items: flex-start; }
+  .data-table { min-inline-size: 36rem; }
 }

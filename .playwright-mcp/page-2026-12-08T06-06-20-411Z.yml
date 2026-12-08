@@ -1,0 +1,54 @@
+- generic [ref=f9e21]:
+  - banner [ref=f9e22]:
+    - generic [ref=f9e23]: DomiBase
+    - navigation "Ubicación actual" [ref=f9e27]:
+      - button "Proyectos" [ref=f9e28] [cursor=pointer]
+      - generic [aria-hidden] [ref=f9e29]: /
+      - generic [ref=f9e30]: menus-test
+    - button "Cerrar sesión" [ref=f9e32] [cursor=pointer]
+  - main [ref=f9e34]:
+    - region "Proyectos" [ref=f9e36]:
+      - generic [ref=f9e37]:
+        - generic [ref=f9e38]:
+          - heading "Proyectos" [level=2] [ref=f9e39]
+          - paragraph [ref=f9e40]: Estado real del provisioning y bases asignadas.
+        - button "Cerrar formulario" [active] [ref=f9e72] [cursor=pointer]
+      - generic [ref=f9e73]:
+        - generic [ref=f9e74]:
+          - generic [ref=f9e75]: Slug
+          - textbox "Slug" [ref=f9e76]:
+            - /placeholder: paneles-solares
+        - generic [ref=f9e77]:
+          - generic [ref=f9e78]: Nombre
+          - textbox "Nombre" [ref=f9e79]:
+            - /placeholder: Paneles Solares
+        - button "Crear proyecto" [ref=f9e80] [cursor=pointer]
+      - table "Proyectos del Control Plane" [ref=f9e43]:
+        - caption [ref=f9e44]: Proyectos del Control Plane
+        - rowgroup [ref=f9e45]:
+          - row [ref=f9e46]:
+            - columnheader "Proyecto" [ref=f9e47]
+            - columnheader "Estado" [ref=f9e48]
+            - columnheader "Base de datos" [ref=f9e49]
+            - columnheader "Cupo" [ref=f9e50]
+            - columnheader "Creado" [ref=f9e51]
+            - columnheader "Acciones" [ref=f9e52]
+        - rowgroup [ref=f9e53]:
+          - row [ref=f9e54]:
+            - cell "menus-test Menus Test 01a251ba…" [ref=f9e55]:
+              - text: menus-test
+              - generic [ref=f9e56]: Menus Test
+              - generic "01a251ba-544b-7224-a6b9-079d8dd7ddb6" [ref=f9e57]: 01a251ba…
+            - cell "Ready" [ref=f9e58]
+            - cell "domibase_menus_test" [ref=f9e61]
+            - cell "300 / 60 s Heredado" [ref=f9e62]:
+              - text: "300"
+              - generic [ref=f9e63]: / 60 s
+              - generic [ref=f9e64]: Heredado
+            - cell "7 dic 2026, 12:18" [ref=f9e65]
+            - cell [ref=f9e66]:
+              - generic [ref=f9e67]:
+                - button "Abrir" [ref=f9e68] [cursor=pointer]
+                - button "Activo" [disabled] [ref=f9e69]
+                - button "Editar" [ref=f9e70] [cursor=pointer]
+                - button "Eliminar" [ref=f9e71] [cursor=pointer]

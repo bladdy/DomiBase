@@ -1,0 +1,160 @@
+- generic [ref=e21]:
+  - banner [ref=e22]:
+    - generic [ref=e23]: DomiBase
+    - navigation "Ubicación actual" [ref=e27]:
+      - button "Proyectos" [ref=e28] [cursor=pointer]
+      - generic [aria-hidden] [ref=e29]: /
+      - generic [ref=e30]: menus-test
+      - generic [aria-hidden] [ref=e72]: /
+      - strong [ref=e73]: Database
+    - button "Cerrar sesión" [ref=e32] [cursor=pointer]
+  - generic [ref=e33]:
+    - complementary [ref=e74]:
+      - generic [ref=e75]:
+        - paragraph [ref=e76]: Proyecto
+        - paragraph [ref=e77]: menus-test
+      - navigation "Navegación del proyecto" [ref=e78]:
+        - button "Resumen" [ref=e79] [cursor=pointer]
+        - button "Table Editor 1" [ref=e81] [cursor=pointer]:
+          - generic [ref=e82]: Table Editor
+          - generic [ref=e83]: "1"
+        - button "SQL" [ref=e84] [cursor=pointer]
+        - button "Database" [ref=e86] [cursor=pointer]
+        - button "Conexión" [ref=e88] [cursor=pointer]
+      - button "Volver a proyectos" [ref=e91] [cursor=pointer]
+      - paragraph [ref=e93]: Sesión activa · válida solo en esta pestaña
+    - main [ref=e94]:
+      - tabpanel "Database" [ref=e255]:
+        - region "Database" [ref=e257]:
+          - generic [ref=e259]:
+            - heading "Database" [level=2] [ref=e260]
+            - paragraph [ref=e261]: menus-test · catálogo y administración
+          - generic [ref=e262]:
+            - button "Tablas" [ref=e263] [cursor=pointer]
+            - button "Functions" [ref=e264] [cursor=pointer]
+            - button "Triggers" [ref=e265] [cursor=pointer]
+            - button "Indexes" [ref=e266] [cursor=pointer]
+            - button "Policies" [ref=e267] [cursor=pointer]
+            - button "Backups" [ref=e268] [cursor=pointer]
+            - button "Migrations" [active] [pressed] [ref=e269] [cursor=pointer]
+            - button "Actualizar" [ref=e270] [cursor=pointer]
+          - region "Migraciones" [ref=e504]:
+            - generic [ref=e506]:
+              - heading "Migraciones" [level=2] [ref=e507]
+              - paragraph [ref=e508]: menus-test · historial versionado
+            - generic [ref=e509]:
+              - strong [ref=e510]: Planes tipados, sin SQL
+              - generic [ref=e511]:
+                - text: El panel envía versiones, identificadores, tipos y plantillas de política allowlisted. El servidor calcula el checksum, ejecuta el DDL como propietario y audita la operación. Las operaciones
+                - code [ref=e512]: add_column
+                - text: "y"
+                - code [ref=e513]: alter_column
+                - text: no se ofrecen aquí porque el parser comparte el campo
+                - code [ref=e514]: type
+                - text: con el tipo SQL; deben aplicarse desde la Control API.
+            - generic [ref=e515]:
+              - heading "Historial" [level=3] [ref=e516]
+              - paragraph [ref=e517]: Este proyecto todavía no tiene migraciones registradas.
+            - generic [ref=e518]:
+              - heading "Nueva migración" [level=3] [ref=e519]
+              - generic [ref=e520]:
+                - generic [ref=e521]:
+                  - generic [ref=e522]:
+                    - generic [ref=e523]: Versión
+                    - spinbutton "Versión" [ref=e524]: "1"
+                  - generic [ref=e525]:
+                    - generic [ref=e526]: Nombre
+                    - textbox "Nombre" [ref=e527]:
+                      - /placeholder: initial_schema
+                - generic [ref=e529]:
+                  - generic [ref=e530]:
+                    - generic [ref=e531]:
+                      - generic [ref=e532]: Operación 1
+                      - combobox "Operación 1" [ref=e533]:
+                        - option "Crear tabla" [selected]
+                        - option "Eliminar tabla"
+                        - option "Eliminar columna"
+                        - option "Crear índice"
+                        - option "Eliminar índice"
+                        - option "Crear política"
+                        - option "Modificar política"
+                        - option "Eliminar política"
+                    - button "Quitar operación" [disabled] [ref=e534]
+                  - generic [ref=e535]:
+                    - generic [ref=e536]: Nombre de la tabla
+                    - textbox "Nombre de la tabla" [ref=e537]:
+                      - /placeholder: contactos
+                  - generic [ref=e539]:
+                    - generic [ref=e540]:
+                      - generic [ref=e541]: Columna 1
+                      - button "Quitar columna 1" [disabled] [ref=e542]: Quitar
+                    - generic [ref=e543]:
+                      - generic [ref=e544]: Nombre
+                      - textbox "Nombre" [ref=e545]:
+                        - /placeholder: id
+                    - generic [ref=e546]:
+                      - generic [ref=e547]: Tipo
+                      - combobox "Tipo" [ref=e548]:
+                        - option "uuid"
+                        - option "text" [selected]
+                        - option "int2"
+                        - option "int4"
+                        - option "int8"
+                        - option "boolean"
+                        - option "timestamptz"
+                        - option "timestamp"
+                        - option "date"
+                        - option "jsonb"
+                        - option "json"
+                        - option "numeric"
+                        - option "varchar"
+                    - generic [ref=e549]:
+                      - generic [ref=e550]: Valor por defecto
+                      - combobox "Valor por defecto" [ref=e551]:
+                        - option "Sin valor" [selected]
+                        - option "gen_random_uuid()"
+                        - option "now()"
+                        - option "true"
+                        - option "false"
+                        - option "Número"
+                        - option "Texto"
+                    - group "Opciones" [ref=e552]:
+                      - generic [ref=e554]:
+                        - generic [ref=e555]:
+                          - checkbox "Obligatoria" [ref=e556]
+                          - text: Obligatoria
+                        - generic [ref=e557]:
+                          - checkbox "Clave primaria" [ref=e558]
+                          - text: Clave primaria
+                        - generic [ref=e559]:
+                          - checkbox "Única" [ref=e560]
+                          - text: Única
+                    - generic [ref=e561]:
+                      - generic [ref=e562]:
+                        - generic [ref=e563]: Referencia (tabla)
+                        - textbox "Referencia (tabla)" [ref=e564]:
+                          - /placeholder: proyectos
+                      - generic [ref=e565]:
+                        - generic [ref=e566]: Referencia (columna)
+                        - textbox "Referencia (columna)" [ref=e567]:
+                          - /placeholder: id
+                  - button "Añadir columna" [ref=e568] [cursor=pointer]
+                - generic [ref=e569]:
+                  - generic [ref=e570]:
+                    - generic [ref=e571]: Añadir operación
+                    - combobox "Añadir operación" [ref=e572]:
+                      - option "Crear tabla" [selected]
+                      - option "Eliminar tabla"
+                      - option "Eliminar columna"
+                      - option "Crear índice"
+                      - option "Eliminar índice"
+                      - option "Crear política"
+                      - option "Modificar política"
+                      - option "Eliminar política"
+                  - button "Añadir" [ref=e573] [cursor=pointer]
+                - generic [ref=e574]:
+                  - heading "Vista previa del plan" [level=4] [ref=e575]
+                  - list "Vista previa del plan" [ref=e576]:
+                    - listitem [ref=e577]: El nombre de la migración debe ser un identificador en minúsculas.
+                    - listitem [ref=e578]: "Operación 1: El nombre de tabla \"\" no es un identificador seguro."
+                - button "Revisar y aplicar" [disabled] [ref=e579]

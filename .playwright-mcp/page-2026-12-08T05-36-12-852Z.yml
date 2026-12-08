@@ -1,0 +1,67 @@
+- generic [ref=e21]:
+  - banner [ref=e22]:
+    - generic [ref=e23]: DomiBase
+    - navigation "Ubicación actual" [ref=e27]:
+      - button "Proyectos" [ref=e28] [cursor=pointer]
+      - generic [aria-hidden] [ref=e29]: /
+      - generic [ref=e30]: menus-test
+      - generic [aria-hidden] [ref=e72]: /
+      - strong [ref=e73]: Database
+    - button "Cerrar sesión" [ref=e32] [cursor=pointer]
+  - generic [ref=e33]:
+    - complementary [ref=e74]:
+      - generic [ref=e75]:
+        - paragraph [ref=e76]: Proyecto
+        - paragraph [ref=e77]: menus-test
+      - navigation "Navegación del proyecto" [ref=e78]:
+        - button "Resumen" [ref=e79] [cursor=pointer]
+        - button "Table Editor 1" [ref=e81] [cursor=pointer]:
+          - generic [ref=e82]: Table Editor
+          - generic [ref=e83]: "1"
+        - button "SQL" [ref=e84] [cursor=pointer]
+        - button "Database" [active] [ref=e86] [cursor=pointer]
+        - button "Conexión" [ref=e88] [cursor=pointer]
+      - button "Volver a proyectos" [ref=e91] [cursor=pointer]
+      - paragraph [ref=e93]: Sesión activa · válida solo en esta pestaña
+    - main [ref=e94]:
+      - tabpanel "Database" [ref=e255]:
+        - region "Database" [ref=e257]:
+          - generic [ref=e259]:
+            - heading "Database" [level=2] [ref=e260]
+            - paragraph [ref=e261]: menus-test · catálogo y administración
+          - generic [ref=e262]:
+            - button "Tablas" [pressed] [ref=e263] [cursor=pointer]
+            - button "Functions" [ref=e264] [cursor=pointer]
+            - button "Triggers" [ref=e265] [cursor=pointer]
+            - button "Indexes" [ref=e266] [cursor=pointer]
+            - button "Policies" [ref=e267] [cursor=pointer]
+            - button "Backups" [ref=e268] [cursor=pointer]
+            - button "Migrations" [ref=e269] [cursor=pointer]
+            - button "Actualizar" [ref=e270] [cursor=pointer]
+          - generic [ref=e271]:
+            - generic [ref=e272]:
+              - generic [ref=e273]: Nueva tabla
+              - textbox "Nueva tabla" [ref=e274]:
+                - /placeholder: clientes
+            - button "Crear tabla" [disabled] [ref=e275]
+          - generic [ref=e276]:
+            - generic [ref=e277]:
+              - generic [ref=e278]: Tabla
+              - combobox "Tabla" [ref=e279]:
+                - option "productos" [selected]
+            - generic [ref=e280]:
+              - generic [ref=e281]: Nuevo nombre
+              - textbox "Nuevo nombre" [ref=e282]:
+                - /placeholder: nuevo_nombre
+            - button "Renombrar" [disabled] [ref=e283]
+          - table [ref=e285]:
+            - rowgroup [ref=e286]:
+              - row [ref=e287]:
+                - columnheader "Nombre" [ref=e288]
+                - columnheader "Acciones" [ref=e289]
+            - rowgroup [ref=e290]:
+              - row [ref=e291]:
+                - cell "productos" [ref=e292]
+                - cell [ref=e293]:
+                  - button "Eliminar" [ref=e294] [cursor=pointer]
+          - paragraph [ref=e295]: Para columnas y registros usa Table Editor. Para DDL avanzado usa SQL.

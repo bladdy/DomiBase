@@ -181,6 +181,7 @@ public class ControlPlaneAuthenticationTests(SecurityWebApplicationFactory facto
     }
 
     [Fact]
+    [Trait("Category", "Legacy")]
     public async Task MigrationEndpoint_WithWrongToken_ReturnsUnauthorized()
     {
         using var client = factory.CreateClient();
@@ -196,6 +197,7 @@ public class ControlPlaneAuthenticationTests(SecurityWebApplicationFactory facto
     }
 
     [Fact]
+    [Trait("Category", "Legacy")]
     public async Task MigrationMutation_WithOnlyPublicApiKey_ReturnsUnauthorized()
     {
         using var client = factory.CreateClient();
@@ -222,6 +224,7 @@ public class ControlPlaneAuthenticationTests(SecurityWebApplicationFactory facto
     }
 
     [Fact]
+    [Trait("Category", "Legacy")]
     public async Task SqlQueryEndpoint_WithoutToken_ReturnsUnauthorized()
     {
         using var client = factory.CreateClient();
@@ -239,6 +242,7 @@ public class ControlPlaneAuthenticationTests(SecurityWebApplicationFactory facto
     }
 
     [Fact]
+    [Trait("Category", "Legacy")]
     public async Task SqlQueryEndpoint_WithWrongToken_ReturnsUnauthorized()
     {
         using var client = factory.CreateClient();
@@ -257,6 +261,7 @@ public class ControlPlaneAuthenticationTests(SecurityWebApplicationFactory facto
     }
 
     [Fact]
+    [Trait("Category", "Legacy")]
     public async Task SqlQueryEndpoint_WithOnlyPublicApiKey_ReturnsUnauthorized()
     {
         using var client = factory.CreateClient();
@@ -317,6 +322,7 @@ public class ControlPlaneAuthenticationTests(SecurityWebApplicationFactory facto
     }
 
     [Fact]
+    [Trait("Category", "Legacy")]
     public async Task ExtensionCatalog_WithoutToken_ReturnsUnauthorized()
     {
         using var client = factory.CreateClient();
@@ -329,6 +335,7 @@ public class ControlPlaneAuthenticationTests(SecurityWebApplicationFactory facto
     }
 
     [Fact]
+    [Trait("Category", "Legacy")]
     public async Task ExtensionInstall_WithWrongToken_ReturnsUnauthorized()
     {
         using var client = factory.CreateClient();
@@ -347,6 +354,7 @@ public class ControlPlaneAuthenticationTests(SecurityWebApplicationFactory facto
     }
 
     [Fact]
+    [Trait("Category", "Legacy")]
     public async Task ExtensionUninstall_WithOnlyPublicApiKey_ReturnsUnauthorized()
     {
         using var client = factory.CreateClient();
@@ -474,3 +482,4 @@ public class ControlPlaneAuthenticationTests(SecurityWebApplicationFactory facto
         return json.RootElement.GetProperty("error").GetProperty("code").GetString();
     }
 }
+

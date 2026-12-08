@@ -1,3 +1,4 @@
+using DomiBase.Application.Configuration;
 using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace DomiBase.SecurityTests;
@@ -34,5 +35,11 @@ public sealed class SecurityWebApplicationFactory : WebApplicationFactory<Progra
             Path.Combine(Path.GetTempPath(), "domibase-backup-security-tests"));
         Environment.SetEnvironmentVariable("BACKUP_TOOL_MODE", "docker");
         Environment.SetEnvironmentVariable("BACKUP_DOCKER_CONTAINER", "domibase-postgres");
+
+        // Retired capabilities are disabled unless the process explicitly enables them.
+        if (Environment.GetEnvironmentVariable(LegacyModules.ConfigurationKey) is null)
+        {
+            Environment.SetEnvironmentVariable(LegacyModules.ConfigurationKey, "false");
+        }
     }
 }

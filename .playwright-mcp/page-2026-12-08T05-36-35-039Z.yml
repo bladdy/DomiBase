@@ -1,0 +1,110 @@
+- generic [ref=e21]:
+  - banner [ref=e22]:
+    - generic [ref=e23]: DomiBase
+    - navigation "Ubicación actual" [ref=e27]:
+      - button "Proyectos" [ref=e28] [cursor=pointer]
+      - generic [aria-hidden] [ref=e29]: /
+      - generic [ref=e30]: menus-test
+      - generic [aria-hidden] [ref=e72]: /
+      - strong [ref=e73]: Database
+    - button "Cerrar sesión" [ref=e32] [cursor=pointer]
+  - generic [ref=e33]:
+    - complementary [ref=e74]:
+      - generic [ref=e75]:
+        - paragraph [ref=e76]: Proyecto
+        - paragraph [ref=e77]: menus-test
+      - navigation "Navegación del proyecto" [ref=e78]:
+        - button "Resumen" [ref=e79] [cursor=pointer]
+        - button "Table Editor 1" [ref=e81] [cursor=pointer]:
+          - generic [ref=e82]: Table Editor
+          - generic [ref=e83]: "1"
+        - button "SQL" [ref=e84] [cursor=pointer]
+        - button "Database" [active] [ref=e86] [cursor=pointer]
+        - button "Conexión" [ref=e88] [cursor=pointer]
+      - button "Volver a proyectos" [ref=e91] [cursor=pointer]
+      - paragraph [ref=e93]: Sesión activa · válida solo en esta pestaña
+    - main [ref=e94]:
+      - tabpanel "Database" [ref=e255]:
+        - region "Database" [ref=e257]:
+          - generic [ref=e259]:
+            - heading "Database" [level=2] [ref=e260]
+            - paragraph [ref=e261]: menus-test · catálogo y administración
+          - generic [ref=e262]:
+            - button "Tablas" [ref=e263] [cursor=pointer]
+            - button "Functions" [ref=e264] [cursor=pointer]
+            - button "Triggers" [ref=e265] [cursor=pointer]
+            - button "Indexes" [ref=e266] [cursor=pointer]
+            - button "Policies" [pressed] [ref=e267] [cursor=pointer]
+            - button "Backups" [ref=e268] [cursor=pointer]
+            - button "Migrations" [ref=e269] [cursor=pointer]
+            - button "Actualizar" [ref=e270] [cursor=pointer]
+          - region "Políticas RLS" [ref=e317]:
+            - generic [ref=e319]:
+              - heading "Políticas RLS" [level=2] [ref=e320]
+              - paragraph [ref=e321]: menus-test · reglas de acceso por tabla
+            - generic [ref=e322]:
+              - strong [ref=e323]: Plantillas seguras
+              - generic [ref=e324]: Solo se pueden enviar los comandos, roles y expresiones permitidos por el servidor. No se acepta SQL libre. RLS permanece activo y el explorador de Datos verifica el efecto real.
+            - generic [ref=e325]:
+              - generic [ref=e326]: Tabla
+              - combobox "Tabla" [ref=e327]:
+                - option "productos" [selected]
+            - generic [ref=e328]:
+              - generic [ref=e329]:
+                - generic [ref=e330]: Nombre de la política
+                - textbox "Nombre de la política" [ref=e331]:
+                  - /placeholder: contactos_select_anon
+              - group "Comandos" [ref=e332]:
+                - generic [ref=e334]:
+                  - checkbox "SELECT" [ref=e335]
+                  - text: SELECT
+                - generic [ref=e336]:
+                  - checkbox "INSERT" [ref=e337]
+                  - text: INSERT
+                - generic [ref=e338]:
+                  - checkbox "UPDATE" [ref=e339]
+                  - text: UPDATE
+                - generic [ref=e340]:
+                  - checkbox "DELETE" [ref=e341]
+                  - text: DELETE
+              - group "Roles funcionales" [ref=e342]:
+                - generic [ref=e344]:
+                  - checkbox "anon" [ref=e345]
+                  - text: anon
+                - generic [ref=e346]:
+                  - checkbox "authenticated" [ref=e347]
+                  - text: authenticated
+              - generic [ref=e348]:
+                - generic [ref=e349]: USING
+                - combobox "USING" [ref=e350]:
+                  - option "Denegar (false)" [selected]
+                  - option "Permitir (true)"
+                  - option "Solo filas del proyecto actual"
+              - generic [ref=e351]:
+                - generic [ref=e352]: WITH CHECK
+                - combobox "WITH CHECK" [ref=e353]:
+                  - option "Denegar (false)" [selected]
+                  - option "Permitir (true)"
+                  - option "Solo filas del proyecto actual"
+              - button "Crear política" [ref=e355] [cursor=pointer]
+            - generic [ref=e356]:
+              - heading "Políticas de productos" [level=3] [ref=e357]
+              - article [ref=e359]:
+                - generic [ref=e360]:
+                  - heading "anon_select" [level=4] [ref=e361]
+                  - generic [ref=e362]:
+                    - button "Editar" [ref=e363] [cursor=pointer]
+                    - button "Borrar" [ref=e364] [cursor=pointer]
+                - generic [ref=e365]:
+                  - generic [ref=e366]:
+                    - term [ref=e367]: Comandos
+                    - definition [ref=e368]: DELETE, UPDATE, SELECT, INSERT
+                  - generic [ref=e369]:
+                    - term [ref=e370]: Roles
+                    - definition [ref=e371]: anon
+                  - generic [ref=e372]:
+                    - term [ref=e373]: USING
+                    - definition [ref=e374]: Permitir (true)
+                  - generic [ref=e375]:
+                    - term [ref=e376]: WITH CHECK
+                    - definition [ref=e377]: Permitir (true)

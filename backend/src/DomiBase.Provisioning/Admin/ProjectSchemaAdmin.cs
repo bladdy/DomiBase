@@ -168,6 +168,10 @@ public sealed class ProjectSchemaAdmin(
                 statements.Add($"DROP TABLE IF EXISTS {T(drop.Table)}");
                 break;
 
+            case RenameTableMutation rename:
+                statements.Add($"ALTER TABLE {T(rename.Table)} RENAME TO {Q(rename.NewName)}");
+                break;
+
             case AddColumnMutation add:
                 statements.Add($"ALTER TABLE {T(add.Table)} ADD COLUMN {DescribeColumn(add.Column)}");
                 break;
@@ -213,6 +217,10 @@ public sealed class ProjectSchemaAdmin(
 
             case DropIndexMutation dropIndex:
                 statements.Add($"DROP INDEX IF EXISTS {Q(dropIndex.Name)}");
+                break;
+
+            case DropTriggerMutation dropTrigger:
+                statements.Add($"DROP TRIGGER IF EXISTS {Q(dropTrigger.Name)} ON {T(dropTrigger.Table)}");
                 break;
 
             case CreatePolicyMutation createPolicy:

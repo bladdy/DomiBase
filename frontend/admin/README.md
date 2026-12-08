@@ -27,7 +27,7 @@ Vite proxya `/api` y `/admin` hacia ese destino (el login del propietario vive e
 - **Proyectos** (global): crear proyecto, abrirlo, editar su cupo y eliminarlo con confirmación por slug.
 - Dentro de un proyecto: **Resumen**, **Table Editor**, **Conexión** y **Volver a proyectos**.
 
-No hay pestañas de Auth, Storage, Realtime, Functions, SQL, Migraciones, Extensiones, Backups ni Auditoría.
+No hay pestañas de Auth, Storage, Realtime, Functions, SQL, Migraciones, Extensiones, Backups ni Auditoría: están apagadas por defecto en el host (`DOMIBASE_ENABLE_LEGACY_MODULES=false`) y sus rutas responden 404.
 
 ## Qué se puede hacer
 
@@ -38,7 +38,7 @@ No hay pestañas de Auth, Storage, Realtime, Functions, SQL, Migraciones, Extens
   - ver tipos, nulos, defaults y claves desde el catálogo real; añadir y eliminar columnas;
   - activar solo las políticas RLS necesarias (`SELECT` y/o `INSERT` para `anon`);
   - explorar registros con filtros, orden, límite y paginación, e insertar/actualizar/eliminar filas con filtros acotados.
-- **Conexión:** URL de la API, clave pública (el valor completo se muestra una sola vez al crearla/rotarla), base y roles no secretos, configuración JSON y ejemplo del SDK.
+- **Conexión:** URL de la API, clave pública (el valor completo se muestra una sola vez al crearla; el botón crea una clave nueva, no rota la existente), base y roles no secretos, configuración JSON y ejemplo del SDK.
 
 Las escrituras de registros se ejecutan mediante la Control Plane reutilizando la ruta Runtime con el rol `anon`, RLS y GRANT reales. El panel nunca envía SQL, nombre de base, rol PostgreSQL ni la clave pública al servidor para consultar datos.
 

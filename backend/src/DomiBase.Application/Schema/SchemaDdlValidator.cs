@@ -180,6 +180,19 @@ public static partial class SchemaDdlValidator
             case DropTableMutation drop:
                 return RequireIdentifier(drop.Table, "Table name", out error);
 
+            case RenameTableMutation rename:
+                if (!RequireIdentifier(rename.Table, "Table name", out error)
+                    || !RequireIdentifier(rename.NewName, "New table name", out error))
+                {
+                    return false;
+                }
+                if (string.Equals(rename.Table, rename.NewName, StringComparison.Ordinal))
+                {
+                    error = "The new table name must be different.";
+                    return false;
+                }
+                return true;
+
             case AddColumnMutation add:
                 return RequireIdentifier(add.Table, "Table name", out error)
                        && TryValidateColumn(add.Column, out error);
@@ -242,6 +255,10 @@ public static partial class SchemaDdlValidator
             case DropIndexMutation dropIndex:
                 return RequireIdentifier(dropIndex.Table, "Table name", out error)
                        && RequireIdentifier(dropIndex.Name, "Index name", out error);
+
+            case DropTriggerMutation dropTrigger:
+                return RequireIdentifier(dropTrigger.Table, "Table name", out error)
+                       && RequireIdentifier(dropTrigger.Name, "Trigger name", out error);
 
             case CreatePolicyMutation createPolicy:
                 return TryValidatePolicy(

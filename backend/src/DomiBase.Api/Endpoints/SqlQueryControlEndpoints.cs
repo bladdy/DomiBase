@@ -7,8 +7,8 @@ namespace DomiBase.Api.Endpoints;
 
 /// <summary>
 /// Administrative SQL editor. Protected by the Control Plane middleware, bounded by the
-/// application service and never exposed under <c>/rest/v1</c>. The client sends a read-only
-/// statement; the server validates and executes it against a single project database.
+/// application service and never exposed under <c>/rest/v1</c>. Executes a single SQL
+/// statement against a selected project database as the project owner.
 /// </summary>
 public static class SqlQueryControlEndpoints
 {

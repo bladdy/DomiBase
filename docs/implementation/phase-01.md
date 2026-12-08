@@ -1,5 +1,7 @@
 # Fase 1 — Database MVP (desarrollo local)
 
+> **Documento histórico (2026-12-07).** Describe capacidades que ya no forman parte de la superficie soportada. El código se conserva pero está apagado por defecto (`DOMIBASE_ENABLE_LEGACY_MODULES=false`). Ver `docs/implementation/scope-matrix.md`.
+
 ## Objetivo
 Desde la API local, crear el proyecto `paneles-solares`, provisionar su base PostgreSQL, crear la tabla `contactos` y operar sobre ella desde una app Astro usando el SDK DomiBase. Durante todo el desarrollo **solo PostgreSQL se ejecuta en Docker**; API, SDK, tests y Astro se ejecutan directamente en Windows.
 

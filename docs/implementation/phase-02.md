@@ -1,5 +1,7 @@
 # Fase 2 — Backend base (Windows) — completada
 
+> **Documento histórico (2026-12-07).** Describe capacidades que ya no forman parte de la superficie soportada. El código se conserva pero está apagado por defecto (`DOMIBASE_ENABLE_LEGACY_MODULES=false`). Ver `docs/implementation/scope-matrix.md`.
+
 ## Objetivo
 Crear la base del backend ASP.NET Core 10 ejecutándose **directamente en Windows** contra PostgreSQL 18 en Docker: solución por capas, configuración, health checks, OpenAPI, autenticación administrativa y esqueletos honestos de Control/Runtime.
 

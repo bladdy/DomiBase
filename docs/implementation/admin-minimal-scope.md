@@ -24,6 +24,21 @@ Se conservan Control Plane, Runtime Plane, provisioning, RLS y el SDK funcional.
 8. **Borrado:** tablas, columnas y proyectos requieren confirmación; el borrado de proyecto exige además escribir el slug exacto.
 9. **Tipos PostgreSQL:** allowlist ampliada con enteros, `bigint`, `bytea`, `inet`, `interval`, etc.; `IDENTITY` solo sobre tipos enteros y sin `DEFAULT`.
 
+## Aplicación en el host (2026-12-07)
+
+Ocultar la UI no era suficiente: el host seguía registrando las rutas retiradas. Ahora la
+superficie se aplica en el servidor:
+
+- `DOMIBASE_ENABLE_LEGACY_MODULES=false` por defecto.
+- Con el flag apagado, Auth, Storage, Functions, Realtime, SQL, Migraciones, Extensiones,
+  Backups y Auditoría **no se mapean** y responden `404`.
+- El provisioning de proyectos nuevos omite el esquema `auth`; los roles `anon` y
+  `authenticated` se siguen creando porque son destino de políticas RLS.
+- Los tests de esas capacidades están marcados `[Trait("Category", "Legacy")]` y corren en
+  una pasada separada con el flag activo.
+
+Detalle y comandos: `docs/implementation/scope-matrix.md` y `docs/development/local-setup.md`.
+
 ## Contratos usados por el panel
 
 ### Login y sesión
@@ -86,8 +101,11 @@ Backend añadido para el editor:
 
 | Comando | Resultado |
 | --- | --- |
-| `dotnet test backend/DomiBase.sln --nologo -v minimal` | 491 passed (311 Unit + 134 Integration + 46 Security) |
-| `npm test --prefix frontend/admin` | 57 passed |
+| `dotnet test backend/tests/DomiBase.UnitTests` | 311 passed |
+| `dotnet test backend/tests/DomiBase.IntegrationTests --filter "Category!=Legacy"` | 61 passed |
+| `dotnet test backend/tests/DomiBase.SecurityTests --filter "Category!=Legacy"` | 19 passed |
+| Flag legacy activo + `--filter "Category=Legacy"` | 84 Integration + 27 Security passed |
+| `npm test --prefix frontend/admin` | 63 passed |
 | `npm run check --prefix frontend/admin` | sin errores |
 | `npm test --prefix packages/client` | 70 passed |
 | `npm run check --prefix examples/astro-example` | 0 errores |

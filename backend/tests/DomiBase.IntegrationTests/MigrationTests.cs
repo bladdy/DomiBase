@@ -10,6 +10,7 @@ namespace DomiBase.IntegrationTests;
 /// Each test provisions its own project so migration version ordering is never affected by
 /// test execution order. The history lives in that project database only.
 /// </summary>
+[Trait("Category", "Legacy")]
 public sealed class MigrationTests(DomiBaseWebApplicationFactory factory)
     : IClassFixture<DomiBaseWebApplicationFactory>
 {

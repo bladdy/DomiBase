@@ -1,5 +1,7 @@
 # Fase 4 — Runtime Plane — completada
 
+> **Documento histórico (2026-12-07).** Describe capacidades que ya no forman parte de la superficie soportada. El código se conserva pero está apagado por defecto (`DOMIBASE_ENABLE_LEGACY_MODULES=false`). Ver `docs/implementation/scope-matrix.md`.
+
 ## Objetivo
 Convertir `/rest/v1/{table}` en una API de datos real: resolver el proyecto server-side a partir de una API key pública, conectar con un login PostgreSQL propio del proyecto, ejecutar CRUD validado bajo RLS y devolver errores normalizados sin secretos ni SQL. El Control Plane no cambia de contrato.
 

@@ -76,7 +76,7 @@ public sealed class SqlQueryService(
             new AuditEntry
             {
                 Actor = ProjectService.AdminActor,
-                Action = "sql.query",
+                Action = "sql.execute",
                 TargetType = "project",
                 TargetId = projectId.ToString(),
                 ProjectId = projectId,

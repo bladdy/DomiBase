@@ -3,6 +3,7 @@ using DomiBase.Application.Auth;
 namespace DomiBase.IntegrationTests;
 
 [Collection(AuthRepositoryCollection.Name)]
+[Trait("Category", "Legacy")]
 public sealed class AuthUserRepositoryTests(AuthRepositoryFixture fixture)
 {
     [Fact]

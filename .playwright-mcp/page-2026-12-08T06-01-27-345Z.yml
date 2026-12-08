@@ -1,0 +1,66 @@
+- generic [ref=f4e6]:
+  - banner [ref=f4e7]:
+    - generic [ref=f4e8]: DomiBase
+    - navigation "Ubicación actual" [ref=f4e12]:
+      - button "Proyectos" [ref=f4e13] [cursor=pointer]
+      - generic [aria-hidden] [ref=f4e14]: /
+      - generic [ref=f4e15]: menus-test
+      - generic [aria-hidden] [ref=f4e57]: /
+      - strong [ref=f4e58]: SQL
+    - button "Cerrar sesión" [ref=f4e17] [cursor=pointer]
+  - generic [ref=f4e18]:
+    - complementary [ref=f4e59]:
+      - generic [ref=f4e60]:
+        - paragraph [ref=f4e61]: Proyecto
+        - paragraph [ref=f4e62]: menus-test
+      - navigation "Navegación del proyecto" [ref=f4e63]:
+        - button "Resumen" [ref=f4e64] [cursor=pointer]
+        - button "Table Editor 1" [ref=f4e66] [cursor=pointer]:
+          - generic [ref=f4e67]: Table Editor
+          - generic [ref=f4e68]: "1"
+        - button "SQL" [active] [ref=f4e69] [cursor=pointer]
+        - button "Base de datos" [ref=f4e71] [cursor=pointer]
+        - button "Conexión" [ref=f4e73] [cursor=pointer]
+      - button "Volver a proyectos" [ref=f4e76] [cursor=pointer]
+      - paragraph [ref=f4e78]: Sesión activa · válida solo en esta pestaña
+    - main [ref=f4e79]:
+      - tabpanel "SQL" [ref=f4e109]:
+        - region "SQL" [ref=f4e111]:
+          - generic [ref=f4e113]:
+            - heading "SQL" [level=2] [ref=f4e114]
+            - paragraph [ref=f4e115]: menus-test · consola SQL del proyecto
+          - generic [ref=f4e116]:
+            - strong [ref=f4e117]: Consola administrativa
+            - generic [ref=f4e118]:
+              - text: Ejecuta una sola sentencia SQL en la base de datos del proyecto (por ejemplo
+              - code [ref=f4e119]: SELECT
+              - text: ","
+              - code [ref=f4e120]: CREATE TABLE
+              - text: ","
+              - code [ref=f4e121]: ALTER TABLE
+              - text: ","
+              - code [ref=f4e122]: INSERT
+              - text: o
+              - code [ref=f4e123]: UPDATE
+              - text: ). Se aplica como propietario del proyecto con límite de filas y timeout. La sentencia no se guarda en la auditoría.
+          - generic [ref=f4e124]:
+            - generic [ref=f4e125]:
+              - generic [ref=f4e126]: Sentencia SQL
+              - textbox "Sentencia SQL" [ref=f4e127]: SELECT current_database() AS base, current_user AS rol
+              - paragraph [ref=f4e128]:
+                - text: Una sola sentencia por ejecución. Máximo 8.000 caracteres. Usa
+                - code [ref=f4e129]: RETURNING
+                - text: si quieres ver filas de un
+                - code [ref=f4e130]: INSERT
+                - text: /
+                - code [ref=f4e131]: UPDATE
+                - text: /
+                - code [ref=f4e132]: DELETE
+                - text: .
+            - generic [ref=f4e133]:
+              - generic [ref=f4e134]: Máximo de filas
+              - spinbutton "Máximo de filas" [ref=f4e135]: "100"
+            - generic [ref=f4e136]:
+              - generic [ref=f4e137]: Timeout (ms)
+              - spinbutton "Timeout (ms)" [ref=f4e138]: "10000"
+            - button "Ejecutar consulta" [ref=f4e139] [cursor=pointer]

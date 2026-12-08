@@ -3,32 +3,40 @@ using System.Text.RegularExpressions;
 namespace DomiBase.Application.Query;
 
 /// <summary>
-/// Conservative lexer that only accepts one read-only statement. String literals, quoted
-/// identifiers, dollar-quoted text and comments are blanked before keyword analysis, so the
-/// check cannot be fooled by a write keyword appearing inside a literal. PostgreSQL enforces
-/// the same restriction with <c>SET TRANSACTION READ ONLY</c>; this validator is the first,
-/// friendliest line of defence.
+/// Conservative lexer for the admin SQL console. Accepts a single statement of any normal SQL
+/// kind (SELECT/DDL/DML) but rejects multiple statements and obviously dangerous session/file
+/// operations. Literals, quoted identifiers, dollar-quoted text and comments are blanked before
+/// analysis so keywords inside them cannot fool the check. The real isolation boundary is the
+/// Control Plane admin auth plus execution inside the target project database as the project owner.
 /// </summary>
 public static partial class ReadOnlySqlValidator
 {
     public const int MaxSqlLength = 8000;
 
+    // Transaction/session control and file-system escape hatches are blocked. Normal SQL
+    // (SELECT/INSERT/UPDATE/DELETE/CREATE/ALTER/DROP/TRUNCATE/...) is allowed.
     private static readonly HashSet<string> ForbiddenKeywords = new(StringComparer.Ordinal)
     {
-        "INSERT", "UPDATE", "DELETE", "MERGE", "UPSERT", "DROP", "ALTER", "CREATE",
-        "TRUNCATE", "GRANT", "REVOKE", "COPY", "EXECUTE", "EXEC", "CALL", "DO",
-        "SET", "RESET", "VACUUM", "ANALYZE", "REFRESH", "LOCK", "UNLOCK", "COMMENT",
-        "REINDEX", "CLUSTER", "DISCARD", "LISTEN", "UNLISTEN", "NOTIFY", "PREPARE",
-        "DEALLOCATE", "BEGIN", "START", "COMMIT", "ROLLBACK", "SAVEPOINT", "RELEASE",
-        "ABORT", "INTO", "TEMP", "TEMPORARY", "UNLOGGED", "RETURNING", "OVERRIDING"
+        "COPY", "DO",
+        "VACUUM", "ANALYZE", "REINDEX", "CLUSTER", "DISCARD",
+        "LISTEN", "UNLISTEN", "NOTIFY",
+        "PREPARE", "DEALLOCATE", "EXECUTE", "EXEC",
+        "BEGIN", "START", "COMMIT", "ROLLBACK", "SAVEPOINT", "RELEASE", "ABORT",
+        "LOCK", "UNLOCK"
+    };
+
+    private static readonly HashSet<string> ForbiddenFirstKeywords = new(StringComparer.Ordinal)
+    {
+        "SET", "RESET", "BEGIN", "START", "COMMIT", "ROLLBACK", "SAVEPOINT", "RELEASE", "ABORT"
     };
 
     private static readonly HashSet<string> ForbiddenFunctions = new(StringComparer.Ordinal)
     {
-        "set_config", "pg_read_file", "pg_read_binary_file", "pg_ls_dir", "pg_stat_file",
-        "lo_import", "lo_export", "dblink", "pg_terminate_backend", "pg_cancel_backend",
-        "pg_create_restore_point", "pg_reload_conf", "pg_rotate_logfile",
-        "nextval", "setval"
+        "set_config",
+        "pg_read_file", "pg_read_binary_file", "pg_ls_dir", "pg_stat_file",
+        "lo_import", "lo_export", "dblink", "dblink_exec",
+        "pg_terminate_backend", "pg_cancel_backend",
+        "pg_create_restore_point", "pg_reload_conf", "pg_rotate_logfile"
     };
 
     public static bool TryValidate(string? sql, out string statement, out string? error)
@@ -75,9 +83,9 @@ public static partial class ReadOnlySqlValidator
         }
 
         var first = words[0].Value.ToUpperInvariant();
-        if (first is not ("SELECT" or "WITH"))
+        if (ForbiddenFirstKeywords.Contains(first))
         {
-            error = "Only SELECT statements (optionally starting with WITH) are allowed.";
+            error = $"The statement contains a disallowed operation ('{words[0].Value}').";
             return false;
         }
 

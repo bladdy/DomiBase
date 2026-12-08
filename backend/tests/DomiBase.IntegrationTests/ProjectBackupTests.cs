@@ -12,6 +12,7 @@ namespace DomiBase.IntegrationTests;
 /// pg_dump 18 inside the container, restored with pg_restore, and verified by reading the
 /// project database directly.
 /// </summary>
+[Trait("Category", "Legacy")]
 public class ProjectBackupTests
 {
     [Fact]

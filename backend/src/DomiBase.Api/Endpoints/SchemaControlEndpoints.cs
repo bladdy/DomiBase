@@ -44,6 +44,24 @@ public static class SchemaControlEndpoints
             })
             .WithName("ControlListSchemaFunctions");
 
+        group.MapGet("/indexes", async (Guid projectId, SchemaService service, CancellationToken cancellationToken) =>
+            {
+                var result = await service.ListIndexesAsync(projectId, cancellationToken);
+                return ControlResultMapper.ToHttp(
+                    result,
+                    indexes => Results.Ok(indexes.Select(SchemaIndexResponse.From)));
+            })
+            .WithName("ControlListSchemaIndexes");
+
+        group.MapGet("/triggers", async (Guid projectId, SchemaService service, CancellationToken cancellationToken) =>
+            {
+                var result = await service.ListTriggersAsync(projectId, cancellationToken);
+                return ControlResultMapper.ToHttp(
+                    result,
+                    triggers => Results.Ok(triggers.Select(SchemaTriggerResponse.From)));
+            })
+            .WithName("ControlListSchemaTriggers");
+
         group.MapGet("/tables/{table}/columns", async (
             Guid projectId,
             string table,
@@ -83,6 +101,19 @@ public static class SchemaControlEndpoints
             CancellationToken cancellationToken) =>
             await ExecuteAsync(service, projectId, new DropTableMutation(table), cancellationToken))
             .WithName("ControlDropSchemaTable");
+
+        group.MapPatch("/tables/{table}", async (
+            Guid projectId,
+            string table,
+            RenameTableRequest request,
+            SchemaAdminService service,
+            CancellationToken cancellationToken) =>
+            await ExecuteAsync(
+                service,
+                projectId,
+                new RenameTableMutation(table, request.Name ?? string.Empty),
+                cancellationToken))
+            .WithName("ControlRenameSchemaTable");
 
         group.MapPost("/tables/{table}/columns", async (
             Guid projectId,
@@ -148,6 +179,15 @@ public static class SchemaControlEndpoints
             CancellationToken cancellationToken) =>
             await ExecuteAsync(service, projectId, new DropIndexMutation(table, index), cancellationToken))
             .WithName("ControlDropSchemaIndex");
+
+        group.MapDelete("/tables/{table}/triggers/{trigger}", async (
+            Guid projectId,
+            string table,
+            string trigger,
+            SchemaAdminService service,
+            CancellationToken cancellationToken) =>
+            await ExecuteAsync(service, projectId, new DropTriggerMutation(table, trigger), cancellationToken))
+            .WithName("ControlDropSchemaTrigger");
 
         group.MapGet("/tables/{table}/policies", async (
             Guid projectId,
@@ -274,6 +314,18 @@ public sealed record SchemaFunctionResponse(string Name, string Arguments, strin
         new(function.Name, function.Arguments, function.ReturnType);
 }
 
+public sealed record SchemaIndexResponse(string Table, string Name, bool Unique, bool Primary, string Definition)
+{
+    public static SchemaIndexResponse From(SchemaIndex index) =>
+        new(index.Table, index.Name, index.Unique, index.Primary, index.Definition);
+}
+
+public sealed record SchemaTriggerResponse(string Table, string Name, string Timing, string Events, string Function, bool Enabled)
+{
+    public static SchemaTriggerResponse From(SchemaTrigger trigger) =>
+        new(trigger.Table, trigger.Name, trigger.Timing, trigger.Events, trigger.Function, trigger.Enabled);
+}
+
 public sealed record MutationResponse(string Action, string Table, string? Object)
 {
     public static MutationResponse From(SchemaMutationSummary summary) =>
@@ -292,6 +344,8 @@ public sealed record PolicyResponse(
 }
 
 public sealed record CreateTableRequest(string Name, IReadOnlyList<ColumnRequest> Columns);
+
+public sealed record RenameTableRequest(string? Name);
 
 public sealed record AlterColumnRequest(string? Name, string? Type, bool? Nullable);
 

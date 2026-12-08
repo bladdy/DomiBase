@@ -1,5 +1,7 @@
 # P1.2 — SQL Editor administrativo acotado
 
+> **Documento histórico (2026-12-07).** Describe capacidades que ya no forman parte de la superficie soportada. El código se conserva pero está apagado por defecto (`DOMIBASE_ENABLE_LEGACY_MODULES=false`). Ver `docs/implementation/scope-matrix.md`.
+
 **Fecha:** 2026-11-17  
 **Estado:** completado y verificado.  
 **Objetivo:** ofrecer al propietario una consola de consulta acotada en el panel, sin exponer SQL arbitrario, sin filtrar SQL interno en errores ni logs y sin sacar la administración del Control Plane.

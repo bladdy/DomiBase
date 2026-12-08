@@ -1,0 +1,44 @@
+- generic [ref=e21]:
+  - banner [ref=e22]:
+    - generic [ref=e23]: DomiBase
+    - navigation "Ubicación actual" [ref=e27]:
+      - button "Proyectos" [ref=e28] [cursor=pointer]
+      - generic [aria-hidden] [ref=e29]: /
+      - generic [ref=e30]: menus-test
+    - button "Cerrar sesión" [ref=e32] [cursor=pointer]
+  - main [ref=e34]:
+    - region "Proyectos" [ref=e36]:
+      - generic [ref=e37]:
+        - generic [ref=e38]:
+          - heading "Proyectos" [level=2] [ref=e39]
+          - paragraph [ref=e40]: Estado real del provisioning y bases asignadas.
+        - button "Nuevo proyecto" [ref=e41] [cursor=pointer]
+      - table "Proyectos del Control Plane" [ref=e43]:
+        - caption [ref=e44]: Proyectos del Control Plane
+        - rowgroup [ref=e45]:
+          - row [ref=e46]:
+            - columnheader "Proyecto" [ref=e47]
+            - columnheader "Estado" [ref=e48]
+            - columnheader "Base de datos" [ref=e49]
+            - columnheader "Cupo" [ref=e50]
+            - columnheader "Creado" [ref=e51]
+            - columnheader "Acciones" [ref=e52]
+        - rowgroup [ref=e53]:
+          - row [ref=e54]:
+            - cell "menus-test Menus Test 01a251ba…" [ref=e55]:
+              - text: menus-test
+              - generic [ref=e56]: Menus Test
+              - generic "01a251ba-544b-7224-a6b9-079d8dd7ddb6" [ref=e57]: 01a251ba…
+            - cell "Ready" [ref=e58]
+            - cell "domibase_menus_test" [ref=e61]
+            - cell "300 / 60 s Heredado" [ref=e62]:
+              - text: "300"
+              - generic [ref=e63]: / 60 s
+              - generic [ref=e64]: Heredado
+            - cell "7 dic 2026, 12:18" [ref=e65]
+            - cell [ref=e66]:
+              - generic [ref=e67]:
+                - button "Abrir" [ref=e68] [cursor=pointer]
+                - button "Activo" [disabled] [ref=e69]
+                - button "Editar" [ref=e70] [cursor=pointer]
+                - button "Eliminar" [ref=e71] [cursor=pointer]

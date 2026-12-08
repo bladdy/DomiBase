@@ -18,6 +18,7 @@ namespace DomiBase.Provisioning;
 /// </summary>
 public sealed class ProjectProvisioner(
     IProvisioningConnectionFactory connectionFactory,
+    ProvisioningOptions options,
     ILogger<ProjectProvisioner> logger) : IProjectProvisioner
 {
     private static readonly TimeSpan CommandTimeout = TimeSpan.FromSeconds(30);
@@ -109,16 +110,27 @@ public sealed class ProjectProvisioner(
                     sink,
                     cancellationToken);
 
-                await RunStepAsync(
-                    ProvisioningSteps.AuthSchema,
-                    () => ApplyAuthSchemaAsync(
-                        names.DatabaseName,
-                        names.OwnerRole,
-                        names.RuntimeRole,
-                        cancellationToken),
-                    steps,
-                    sink,
-                    cancellationToken);
+                if (options.EnableLegacyModules)
+                {
+                    await RunStepAsync(
+                        ProvisioningSteps.AuthSchema,
+                        () => ApplyAuthSchemaAsync(
+                            names.DatabaseName,
+                            names.OwnerRole,
+                            names.RuntimeRole,
+                            cancellationToken),
+                        steps,
+                        sink,
+                        cancellationToken);
+                }
+                else
+                {
+                    // Auth of end users is retired: new projects no longer get the auth schema.
+                    // The anon/authenticated roles above remain because RLS policies use them.
+                    logger.LogInformation(
+                        "Skipped the retired auth schema for project {Slug} (legacy modules disabled).",
+                        project.Slug);
+                }
 
                 logger.LogInformation(
                     "Provisioned project {Slug} (database {DatabaseName}).",

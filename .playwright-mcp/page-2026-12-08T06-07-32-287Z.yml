@@ -1,0 +1,52 @@
+- generic [ref=f11e3]:
+  - banner [ref=f11e4]:
+    - generic [ref=f11e5]: DomiBase
+    - navigation "Ubicación actual" [ref=f11e9]:
+      - button "Proyectos" [ref=f11e10] [cursor=pointer]
+      - generic [aria-hidden] [ref=f11e11]: /
+      - generic [ref=f11e12]: menus-test
+      - generic [aria-hidden] [ref=f11e54]: /
+      - strong [ref=f11e55]: Resumen
+    - button "Cerrar sesión" [ref=f11e14] [cursor=pointer]
+  - generic [ref=f11e15]:
+    - complementary [ref=f11e56]:
+      - generic [ref=f11e57]:
+        - paragraph [ref=f11e58]: Proyecto
+        - paragraph [ref=f11e59]: menus-test
+      - navigation "Navegación del proyecto" [ref=f11e60]:
+        - button "Resumen" [ref=f11e61] [cursor=pointer]
+        - button "Table Editor 1" [ref=f11e63] [cursor=pointer]:
+          - generic [ref=f11e64]: Table Editor
+          - generic [ref=f11e65]: "1"
+        - button "SQL" [ref=f11e66] [cursor=pointer]
+        - button "Base de datos" [ref=f11e68] [cursor=pointer]
+        - button "Conexión" [ref=f11e70] [cursor=pointer]
+      - button "Volver a proyectos" [ref=f11e73] [cursor=pointer]
+      - paragraph [ref=f11e75]: Sesión activa · válida solo en esta pestaña
+    - main [ref=f11e76]:
+      - tabpanel "Resumen" [ref=f11e77]:
+        - region "Menus Test" [ref=f11e79]:
+          - generic [ref=f11e80]:
+            - generic [ref=f11e81]:
+              - heading "Menus Test" [level=2] [ref=f11e82]
+              - paragraph [ref=f11e83]:
+                - text: menus-test ·
+                - generic [ref=f11e84]: Ready
+            - generic [ref=f11e86]:
+              - button "Ver conexión" [ref=f11e87] [cursor=pointer]
+              - button "Abrir Table Editor" [ref=f11e88] [cursor=pointer]
+          - generic [ref=f11e89]:
+            - article [ref=f11e90]:
+              - paragraph [ref=f11e91]: Base de datos
+              - paragraph [ref=f11e92]: domibase_menus_test
+            - article [ref=f11e93]:
+              - paragraph [ref=f11e94]: Estado
+              - paragraph [ref=f11e95]:
+                - generic [ref=f11e96]: Ready
+            - article [ref=f11e98]:
+              - paragraph [ref=f11e99]: Creado
+              - paragraph [ref=f11e100]: 7 dic 2026, 12:18
+            - article [ref=f11e101]:
+              - paragraph [ref=f11e102]: Límite de peticiones
+              - paragraph [ref=f11e103]: 300 / 60 s
+          - button "Eliminar proyecto" [ref=f11e105] [cursor=pointer]

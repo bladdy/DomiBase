@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { BrandMark } from "./components/BrandMark";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { ConnectionSection } from "./components/ConnectionSection";
 import { LoginGate } from "./components/LoginGate";
 import { ProjectOverviewSection } from "./components/ProjectOverviewSection";
 import { ProjectsSection } from "./components/ProjectsSection";
 import { TabRail, type ProjectSectionId, type SectionId, type TabItem } from "./components/TabRail";
+import { SqlSection } from "./components/SqlSection";
+import { DatabaseSection } from "./components/DatabaseSection";
 import { TableEditorSection } from "./components/TableEditorSection";
 import {
   ControlApiError,
@@ -20,12 +23,16 @@ const sectionTitles: Record<SectionId, string> = {
   projects: "Proyectos",
   overview: "Resumen",
   tables: "Table Editor",
+  sql: "SQL",
+  database: "Base de datos",
   connection: "Conexión"
 };
 
 const projectTabs: readonly TabItem[] = [
   { id: "overview", label: "Resumen", count: 0 },
   { id: "tables", label: "Table Editor", count: 0 },
+  { id: "sql", label: "SQL", count: 0 },
+  { id: "database", label: "Base de datos", count: 0 },
   { id: "connection", label: "Conexión", count: 0 }
 ];
 
@@ -272,7 +279,7 @@ export default function App() {
     <div className="app" data-section={section}>
       <header className="topbar">
         <div className="topbar__brand">
-          <span className="topbar__mark" aria-hidden="true" />
+          <BrandMark className="topbar__mark" />
           <span>DomiBase</span>
         </div>
         <nav className="topbar__crumbs" aria-label="Ubicación actual">
@@ -361,6 +368,18 @@ export default function App() {
                     tablesError={errors.tables}
                     onTablesChanged={() => void handleChanged()}
                   />
+                </div>
+              </div>
+
+              <div role="tabpanel" id="panel-sql" aria-labelledby="tab-sql" hidden={section !== "sql"}>
+                <div className={`leaf${section === "sql" ? " leaf--enter" : ""}`}>
+                  <SqlSection key={selectedProjectId ?? "none"} client={client} project={selectedProject} />
+                </div>
+              </div>
+
+              <div role="tabpanel" id="panel-database" aria-labelledby="tab-database" hidden={section !== "database"}>
+                <div className={`leaf${section === "database" ? " leaf--enter" : ""}`}>
+                  <DatabaseSection key={selectedProjectId ?? "none"} client={client} project={selectedProject} />
                 </div>
               </div>
 

@@ -1,10 +1,10 @@
 # Desarrollo local
 
 ## Principio
-El desarrollo local admite dos modos:
+El repositorio admite dos modos locales:
 
-- **Modo clásico:** solo PostgreSQL se ejecuta en Docker; la API, el SDK, los tests y el ejemplo Astro se ejecutan directamente en Windows.
-- **Modo stack Docker (esta PC):** `docker compose up -d --build` levanta `domibase-postgres`, `domibase-api` y `domibase-admin` bajo el mismo proyecto `domibase`. Astro sigue en Windows y consume la API en `http://localhost:5080`.
+- **Stack completo en Docker:** `docker compose up -d --build` levanta `domibase-postgres`, `domibase-api` y `domibase-admin` en loopback.
+- **Solo PostgreSQL en Docker:** `docker compose up -d postgres`; la API, el panel, el SDK, los tests y el ejemplo Astro se ejecutan en Windows (`dotnet run`, `npm run dev`, `npm test`).
 
 No se publican imágenes ni se modifica ningún otro stack de la PC.
 
@@ -15,7 +15,7 @@ No se publican imágenes ni se modifica ningún otro stack de la PC.
 Copy-Item .env.example .env
 # Editar .env con valores locales seguros
 
-docker compose up -d
+docker compose up -d postgres
 docker compose ps
 docker compose logs -f postgres
 ```
@@ -36,11 +36,24 @@ Verificación de persistencia realizada en Fase 1: se creó la base de smoke tes
 
 **Nunca** ejecutar `docker compose down -v` ni eliminar volúmenes existentes.
 
+### Stack completo en Docker
+
+```powershell
+docker compose up -d --build
+docker compose ps
+# API:    http://127.0.0.1:5080
+# Panel:  http://127.0.0.1:5190
+docker compose logs -f api
+```
+
+Las imágenes `domibase-api:local` y `domibase-admin:local` se construyen y ejecutan localmente. **No se publican** (`docker push`) sin autorización explícita. El panel usa `CONTROL_API_TARGET=http://api:8080` dentro de la red `domibase_net`.
+
 ## 2. Variables de entorno
 `.env.example` contiene placeholders. El `.env` real no se versiona (ver `.gitignore`).
 
 Variables principales:
 - `DOMIBASE_POSTGRES_PORT` (por defecto `5433`).
+- `DOMIBASE_API_PORT` (por defecto `5080`) y `DOMIBASE_ADMIN_PORT` (por defecto `5190`), publicados solo en loopback por el stack Docker.
 - `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_CONTROL_DB`.
 - `CONTROL_DB_CONNECTION_STRING` (metadatos; obligatoria al arrancar la API).
 - `PROVISIONING_DB_CONNECTION_STRING` (administrativa, solo provisioning; obligatoria al arrancar).
@@ -53,11 +66,14 @@ Variables principales:
 - `RUNTIME_MAX_BODY_BYTES` (1 MiB), `RUNTIME_MAX_INSERT_ROWS` (100).
 - `RUNTIME_RATE_LIMIT_PERMITS` (300, rango 1–10000) y `RUNTIME_RATE_LIMIT_WINDOW_SECONDS` (60, rango 1–3600): defaults globales del limitador; un valor fuera de rango impide el arranque. Se pueden sobrescribir por proyecto con `PATCH /api/v1/projects/{id}/rate-limit`; `null` hereda estos defaults (`docs/implementation/p1-4-rate-limits.md`).
 - `DOMIBASE_CORS_ORIGINS` (opcional; orígenes separados por comas).
+- `DOMIBASE_ENABLE_LEGACY_MODULES` (`false` por defecto). Activa la superficie retirada (Auth, Storage, Functions, Realtime, SQL, migraciones, extensiones, backups y auditoría) solo para tests legacy o verificación histórica; no forma parte del producto. Ver `docs/implementation/scope-matrix.md`.
 - `DOMIBASE_API_URL` para SDK/Astro.
 
 La API carga automáticamente el `.env` más cercano en el directorio del proyecto o sus padres. Las variables de entorno reales y `appsettings` siempre tienen prioridad; `.env` solo rellena claves ausentes.
 
-## 3. API y migraciones (Windows)
+## 3. API y migraciones
+
+> Este bloque describe el modo Windows. Con el stack completo en Docker, la API ya está en marcha y las migraciones se aplican desde el host con la cadena de conexión publicada en `127.0.0.1:5433`.
 
 ### Migración de metadatos
 `domibase_control` usa EF Core. La herramienta `dotnet-ef` está fijada localmente en `dotnet-tools.json` (10.0.15); no uses una instalación global 8.x.
@@ -126,15 +142,26 @@ Invoke-RestMethod "http://localhost:5080/rest/v1/contactos?f=email.eq.ana@exampl
 
 > Las tablas del proyecto deben crearse con `GRANT` y RLS habilitado; una tabla sin RLS no se expone (404) y una tabla sin política devuelve SELECT vacío y deniega escrituras. Las tablas se crean desde `/api/v1/projects/{id}/schema`; desde el panel se pueden explorar filas como `anon` y administrar políticas RLS con plantillas allowlisted (P2.1).
 
-En modo clásico la API se conecta a PostgreSQL por el puerto publicado (`127.0.0.1:5433`). En modo stack Docker usa el nombre de servicio `postgres` y el puerto interno `5432` de la red `domibase_net`; Compose sobrescribe las cadenas de conexión del `.env`. El arranque falla de forma explícita si falta una cadena de conexión, el token administrativo, el pepper o la clave de secretos.
+En modo Windows la API se conecta a PostgreSQL por el puerto publicado (`127.0.0.1:5433`). En el stack Docker usa `postgres:5432` dentro de `domibase_net`. El arranque falla de forma explícita si falta una cadena de conexión, el token administrativo, el pepper o la clave de secretos.
 
 ## 4. Tests backend
 ```powershell
 dotnet build backend/DomiBase.sln
-dotnet test backend/DomiBase.sln
+
+# Superficie soportada (por defecto)
+dotnet test backend/tests/DomiBase.UnitTests
+dotnet test backend/tests/DomiBase.IntegrationTests --filter "Category!=Legacy"
+dotnet test backend/tests/DomiBase.SecurityTests --filter "Category!=Legacy"
+
+# Superficie retirada (tests marcados como Legacy)
+$env:DOMIBASE_ENABLE_LEGACY_MODULES = "true"
+dotnet test backend/tests/DomiBase.IntegrationTests --filter "Category=Legacy"
+dotnet test backend/tests/DomiBase.SecurityTests --filter "Category=Legacy"
 ```
 
-Estado en Fase 4: build limpio (0 warnings) y **98 tests** en verde (73 unitarios, 19 integración, 6 seguridad). Los tests de integración requieren PostgreSQL real, el `.env` local, `DOMIBASE_API_KEY_PEPPER` y `DOMIBASE_SECRETS_KEY`; crean y eliminan bases/roles `it-*` y metadatos temporales, y se ejecutan en serie. No se usa SQLite ni mocks para comportamiento PostgreSQL. Los tests de seguridad no requieren base de datos.
+Con `DOMIBASE_ENABLE_LEGACY_MODULES=false`, las rutas de Auth/Storage/Functions/Realtime y los grupos administrativos retirados no se mapean y responden 404; el provisioning tampoco crea el esquema `auth`. Los tests `[Trait("Category", "Legacy")]` se ejecutan en la segunda pasada con el flag activo.
+
+Los tests de integración requieren PostgreSQL real, el `.env` local, `DOMIBASE_API_KEY_PEPPER` y `DOMIBASE_SECRETS_KEY`; crean y eliminan bases/roles `it-*` y metadatos temporales, y se ejecutan en serie. No se usa SQLite ni mocks para comportamiento PostgreSQL. Los tests de seguridad no requieren base de datos. El estado vigente de cada corrida se registra en `docs/implementation/admin-minimal-e2e.md` y `README.md`.
 
 ## 5. SDK (Fase 5, completado)
 ```powershell
@@ -154,27 +181,11 @@ En PowerShell pueden estar bloqueados `npm.ps1`/`npx.ps1`; usar `npm.cmd`/`npx.c
 
 ## 6. Ejemplo Astro (Fase 6, completado)
 
-### Opción A — stack Docker local (PostgreSQL + API + panel)
 ```powershell
-# Desde la raíz del repositorio
-docker compose up -d --build
-docker compose ps
-# API: http://127.0.0.1:5080 · Panel: http://127.0.0.1:5190
-
-# Preparar proyectos, tablas/RLS, claves y .env del ejemplo
-node scripts/dev/phase-06-demo.mjs
-
-cd examples/astro-example
-cmd /c npm install
-cmd /c npm run dev        # http://localhost:4325
-```
-
-### Opción B — modo clásico (solo PostgreSQL en Docker)
-```powershell
-# API en una terminal
+# Terminal 1 — API en Windows
 dotnet run --project backend/src/DomiBase.Api
 
-# Preparar proyectos, tablas/RLS, claves y .env del ejemplo
+# Terminal 2 — preparar proyectos, tablas/RLS, claves y .env del ejemplo
 node scripts/dev/phase-06-demo.mjs
 
 cd examples/astro-example
@@ -200,19 +211,21 @@ node scripts/dev/phase-07-validate.mjs
 
 Verifica, sin modificar claves ni datos, que las filas de demo persisten, los roles/bases siguen presentes, `domibase_control` está bloqueado desde el Runtime y las claves inválida/revocada/ausente se rechazan. Detalle en `docs/implementation/phase-07.md`.
 
-## 8. Imagen futura (no durante desarrollo)
-La imagen `bladdy34/domibase-api:0.1.0` tiene su Dockerfile preparado en `infrastructure/docker/Dockerfile` (multi-stage, usuario no root, bases `10.0-noble` fijadas por digest, healthcheck y `.dockerignore`). Diseño y variables en `infrastructure/docker/README.md` y `docs/implementation/phase-08.md`.
+## 8. Imágenes locales (sin publicar)
+El stack completo se construye con `docker compose build` usando:
+- `infrastructure/docker/Dockerfile` para `domibase-api:local` (multi-stage, usuario no root, bases `10.0-noble` fijadas por digest, healthcheck y `.dockerignore`).
+- `frontend/admin/Dockerfile` para `domibase-admin:local`.
+
+Diseño y variables en `infrastructure/docker/README.md`. La imagen de despliegue `bladdy34/domibase-api:0.1.0` **no se publica** sin autorización explícita.
 
 Validación estática (no construye la imagen):
 ```powershell
 docker buildx build --check -f infrastructure/docker/Dockerfile .
 ```
 
-**No ejecutar `docker build` ni publicar sin completar pruebas y obtener autorización.**
-
 ## 9. Panel privado (alcance mínimo)
 
-Solo PostgreSQL sigue en Docker; el panel se ejecuta en Windows:
+Con el stack completo ya está en `http://127.0.0.1:5190`. Para ejecutarlo en Windows:
 
 ```powershell
 # Terminal 1
@@ -261,7 +274,7 @@ Verificación E2E del cupo (crea y elimina dos proyectos temporales; no imprime 
 node scripts/dev/verify-rate-limits-panel.mjs   # 14/14 comprobaciones
 ```
 
-Requiere la API y el panel en marcha; el límite se aplica a REST, Storage, Functions, Auth y al handshake de Realtime, no a los frames WebSocket.
+Requiere la API y el panel en marcha. El límite se aplica a REST; Storage, Functions, Auth y el handshake de Realtime solo existen con `DOMIBASE_ENABLE_LEGACY_MODULES=true`.
 
 Verificación E2E de backups (crea un proyecto temporal con una tabla y su política RLS, inserta una fila vía Runtime, crea y descarga un volcado desde el panel, lo muta, restaura tras escribir el `slug`, comprueba la fila recuperada y elimina todo; no imprime secretos ni contenido del dump):
 
@@ -269,7 +282,7 @@ Verificación E2E de backups (crea un proyecto temporal con una tabla y su polí
 node scripts/dev/verify-backups-panel.mjs   # 18/18 comprobaciones
 ```
 
-Además de la API y el panel, requiere `BACKUP_ROOT`, `BACKUP_TOOL_MODE=docker` y `BACKUP_DOCKER_CONTAINER=domibase-postgres` en el entorno de la API.
+Además de la API y el panel, requiere `DOMIBASE_ENABLE_LEGACY_MODULES=true` (backups es superficie retirada), `BACKUP_ROOT`, `BACKUP_TOOL_MODE=docker` y `BACKUP_DOCKER_CONTAINER=domibase-postgres` en el entorno de la API.
 
 Verificación E2E del visor de auditoría (si faltan, el script arranca la API compilada y el panel con `npm run dev`; crea 21 claves, comprueba filtros, paginación, redacción y pasos de provisioning, guarda capturas y elimina el proyecto temporal; no imprime secretos):
 
@@ -277,7 +290,7 @@ Verificación E2E del visor de auditoría (si faltan, el script arranca la API c
 node scripts/dev/verify-audit-panel.mjs   # 16/16 comprobaciones
 ```
 
-Requiere que la migración `20261118045153_AddAuditProjectId` esté aplicada a `domibase_control`. Las capturas quedan en `.impeccable/review/audit-desktop.png` y `audit-mobile.png`.
+Requiere `DOMIBASE_ENABLE_LEGACY_MODULES=true` (auditoría es superficie retirada) y que la migración `20261118045153_AddAuditProjectId` esté aplicada a `domibase_control`. Las capturas quedan en `.impeccable/review/audit-desktop.png` y `audit-mobile.png`.
 
 ## Solución de problemas
 - Si `docker info` falla: iniciar Docker Desktop y confirmar motor Linux.

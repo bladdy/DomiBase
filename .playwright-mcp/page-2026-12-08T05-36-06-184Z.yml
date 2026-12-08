@@ -1,0 +1,144 @@
+- generic [ref=e21]:
+  - banner [ref=e22]:
+    - generic [ref=e23]: DomiBase
+    - navigation "Ubicación actual" [ref=e27]:
+      - button "Proyectos" [ref=e28] [cursor=pointer]
+      - generic [aria-hidden] [ref=e29]: /
+      - generic [ref=e30]: menus-test
+      - generic [aria-hidden] [ref=e72]: /
+      - strong [ref=e73]: Table Editor
+    - button "Cerrar sesión" [ref=e32] [cursor=pointer]
+  - generic [ref=e33]:
+    - complementary [ref=e74]:
+      - generic [ref=e75]:
+        - paragraph [ref=e76]: Proyecto
+        - paragraph [ref=e77]: menus-test
+      - navigation "Navegación del proyecto" [ref=e78]:
+        - button "Resumen" [ref=e79] [cursor=pointer]
+        - button "Table Editor 1" [active] [ref=e81] [cursor=pointer]:
+          - generic [ref=e82]: Table Editor
+          - generic [ref=e83]: "1"
+        - button "SQL" [ref=e84] [cursor=pointer]
+        - button "Database" [ref=e86] [cursor=pointer]
+        - button "Conexión" [ref=e88] [cursor=pointer]
+      - button "Volver a proyectos" [ref=e91] [cursor=pointer]
+      - paragraph [ref=e93]: Sesión activa · válida solo en esta pestaña
+    - main [ref=e94]:
+      - tabpanel "Table Editor 1" [ref=e124]:
+        - region "Table Editor" [ref=e126]:
+          - generic [ref=e127]:
+            - generic [ref=e128]:
+              - heading "Table Editor" [level=2] [ref=e129]
+              - paragraph [ref=e130]: Esquema, accesos y registros de menus-test.
+            - button "Nueva tabla" [ref=e131] [cursor=pointer]
+          - generic [ref=e132]:
+            - heading "Tablas" [level=3] [ref=e133]
+            - generic [ref=e135]:
+              - button "productos" [ref=e136] [cursor=pointer]
+              - button "Eliminar tabla productos" [ref=e137] [cursor=pointer]: ×
+          - generic [ref=e138]:
+            - generic [ref=e139]:
+              - heading "Columnas de productos" [level=3] [ref=e140]
+              - button "Añadir columna" [ref=e141] [cursor=pointer]
+            - table "Columnas de productos" [ref=e143]:
+              - caption [ref=e144]: Columnas de productos
+              - rowgroup [ref=e145]:
+                - row [ref=e146]:
+                  - columnheader "Columna" [ref=e147]
+                  - columnheader "Tipo" [ref=e148]
+                  - columnheader "Nulo" [ref=e149]
+                  - columnheader "Por defecto" [ref=e150]
+                  - columnheader "Claves" [ref=e151]
+                  - columnheader "Acción" [ref=e152]
+              - rowgroup [ref=e153]:
+                - row [ref=e154]:
+                  - cell "id" [ref=e155]
+                  - cell "int4" [ref=e156]
+                  - cell "no" [ref=e157]
+                  - cell "—" [ref=e158]
+                  - cell "PK IDENTITY" [ref=e159]
+                  - cell [ref=e160]:
+                    - button "Eliminar" [ref=e161] [cursor=pointer]
+                - row [ref=e162]:
+                  - cell "menus" [ref=e163]
+                  - cell "text" [ref=e164]
+                  - cell "sí" [ref=e165]
+                  - cell "—" [ref=e166]
+                  - cell [ref=e167]
+                  - cell [ref=e168]:
+                    - button "Eliminar" [ref=e169] [cursor=pointer]
+          - generic [ref=e170]:
+            - heading "Acceso anónimo (RLS)" [level=3] [ref=e171]
+            - paragraph [ref=e172]: Sin política, el SDK no puede leer ni escribir esta tabla. Activa solo lo necesario.
+            - generic [ref=e173]:
+              - generic [ref=e174]:
+                - checkbox "Permitir SELECT" [checked] [ref=e175]
+                - text: Permitir SELECT
+              - generic [ref=e176]:
+                - checkbox "Permitir INSERT" [checked] [ref=e177]
+                - text: Permitir INSERT
+          - generic [ref=e178]:
+            - heading "Registros" [level=3] [ref=e179]
+            - generic [ref=e180]:
+              - generic [ref=e181]:
+                - generic [ref=e182]: Columna
+                - combobox "Columna" [ref=e183]:
+                  - option "Sin filtro"
+                  - option "id" [selected]
+                  - option "menus"
+              - generic [ref=e184]:
+                - generic [ref=e185]: Operador
+                - combobox "Operador" [ref=e186]:
+                  - option "eq" [selected]
+                  - option "neq"
+                  - option "gt"
+                  - option "gte"
+                  - option "lt"
+                  - option "lte"
+                  - option "like"
+                  - option "ilike"
+                  - option "is"
+              - generic [ref=e187]:
+                - generic [ref=e188]: Valor
+                - textbox "Valor" [ref=e189]
+              - generic [ref=e190]:
+                - generic [ref=e191]: Orden
+                - combobox "Orden" [ref=e192]:
+                  - option "Sin orden" [selected]
+                  - option "id"
+                  - option "menus"
+              - generic [ref=e193]:
+                - generic [ref=e194]: Dirección
+                - combobox "Dirección" [ref=e195]:
+                  - option "Ascendente" [selected]
+                  - option "Descendente"
+              - generic [ref=e196]:
+                - generic [ref=e197]: Límite
+                - spinbutton "Límite" [ref=e198]: "25"
+              - button "Buscar" [ref=e199] [cursor=pointer]
+            - generic [ref=e200]:
+              - button "Anterior" [disabled] [ref=e201]
+              - generic [ref=e202]: Desde 0
+              - button "Siguiente" [disabled] [ref=e203]
+          - generic [ref=e204]:
+            - heading "Cambiar registros" [level=3] [ref=e205]
+            - generic [ref=e206]:
+              - generic [ref=e207]:
+                - generic [ref=e208]: Insertar fila(s) como JSON
+                - textbox "Insertar fila(s) como JSON" [ref=e209]: "{}"
+              - button "Insertar" [ref=e210] [cursor=pointer]
+            - generic [ref=e211]:
+              - generic [ref=e212]:
+                - generic [ref=e213]: Filtro de actualización
+                - textbox "Filtro de actualización" [ref=e214]:
+                  - /placeholder: id.eq.1
+              - generic [ref=e215]:
+                - generic [ref=e216]: Valores JSON
+                - textbox "Valores JSON" [ref=e217]: "{}"
+              - button "Actualizar" [ref=e218] [cursor=pointer]
+            - generic [ref=e219]:
+              - generic [ref=e220]:
+                - generic [ref=e221]: Filtro de eliminación
+                - textbox "Filtro de eliminación" [ref=e222]:
+                  - /placeholder: id.eq.1
+              - button "Eliminar filas" [ref=e223] [cursor=pointer]

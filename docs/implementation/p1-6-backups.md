@@ -1,5 +1,7 @@
 # P1.6 — Backups y restauración lógica por proyecto
 
+> **Documento histórico (2026-12-07).** Describe capacidades que ya no forman parte de la superficie soportada. El código se conserva pero está apagado por defecto (`DOMIBASE_ENABLE_LEGACY_MODULES=false`). Ver `docs/implementation/scope-matrix.md`.
+
 **Fecha:** 2026-11-18  
 **Estado:** implementado, probado y documentado.  
 **Alcance:** copias lógicas `pg_dump`/`pg_restore` por proyecto, gestionadas únicamente desde la Control Plane, con verificación de integridad, auditoría y restauración confirmada. La API sigue siendo un único host; no se construyó su imagen Docker.

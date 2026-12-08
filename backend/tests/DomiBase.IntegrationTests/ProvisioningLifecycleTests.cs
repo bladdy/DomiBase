@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using DomiBase.Application.Configuration;
 using DomiBase.Application.Projects;
 using DomiBase.Domain.Projects;
 using Microsoft.Extensions.DependencyInjection;
@@ -33,13 +34,7 @@ public class ProvisioningLifecycleTests(DomiBaseWebApplicationFactory factory)
             var repository = scope.ServiceProvider.GetRequiredService<IProjectRepository>();
             var operations = await repository.ListProvisioningOperationsAsync(projectId.Value);
 
-            var expectedSteps = new[]
-            {
-                ProvisioningSteps.Roles,
-                ProvisioningSteps.Database,
-                ProvisioningSteps.DatabasePermissions,
-                ProvisioningSteps.AuthSchema
-            };
+            var expectedSteps = ExpectedProvisioningSteps();
 
             foreach (var step in expectedSteps)
             {
@@ -52,6 +47,9 @@ public class ProvisioningLifecycleTests(DomiBaseWebApplicationFactory factory)
 
             Assert.All(operations, operation =>
                 Assert.Equal(operations[0].CorrelationId, operation.CorrelationId));
+
+            // The retired auth schema is only provisioned while legacy modules are enabled.
+            Assert.Equal(LegacyModulesEnabled, await AuthSchemaExistsAsync(slug));
         }
         finally
         {
@@ -76,13 +74,7 @@ public class ProvisioningLifecycleTests(DomiBaseWebApplicationFactory factory)
             var outcome = await provisioner.ProvisionAsync(project, credentials, CancellationToken.None, sink);
 
             Assert.True(outcome.Succeeded, outcome.Error);
-            foreach (var step in new[]
-                     {
-                         ProvisioningSteps.Roles,
-                         ProvisioningSteps.Database,
-                         ProvisioningSteps.DatabasePermissions,
-                         ProvisioningSteps.AuthSchema
-                     })
+            foreach (var step in ExpectedProvisioningSteps())
             {
                 var events = sink.Events.Where(item => item.Step == step).ToList();
                 Assert.Equal(2, events.Count);
@@ -209,6 +201,41 @@ public class ProvisioningLifecycleTests(DomiBaseWebApplicationFactory factory)
         DatabaseName = ProjectNaming.ToDatabaseName(slug),
         Status = ProjectStatus.Ready
     };
+
+    private static bool LegacyModulesEnabled =>
+        LegacyModules.IsEnabled(Environment.GetEnvironmentVariable(LegacyModules.ConfigurationKey));
+
+    private static string[] ExpectedProvisioningSteps()
+    {
+        var steps = new List<string>
+        {
+            ProvisioningSteps.Roles,
+            ProvisioningSteps.Database,
+            ProvisioningSteps.DatabasePermissions
+        };
+
+        if (LegacyModulesEnabled)
+        {
+            steps.Add(ProvisioningSteps.AuthSchema);
+        }
+
+        return [.. steps];
+    }
+
+    private async Task<bool> AuthSchemaExistsAsync(string slug)
+    {
+        var builder = new NpgsqlConnectionStringBuilder(factory.ProvisioningConnectionString)
+        {
+            Database = ProjectNaming.ToDatabaseName(slug)
+        };
+
+        await using var connection = new NpgsqlConnection(builder.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(
+            "SELECT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname = 'auth')",
+            connection);
+        return await command.ExecuteScalarAsync() is true;
+    }
 
     private static async Task<Guid> CreateProjectAsync(HttpClient client, string slug)
     {

@@ -1,0 +1,59 @@
+- generic [ref=e21]:
+  - banner [ref=e22]:
+    - generic [ref=e23]: DomiBase
+    - navigation "Ubicación actual" [ref=e27]:
+      - button "Proyectos" [ref=e28] [cursor=pointer]
+      - generic [aria-hidden] [ref=e29]: /
+      - generic [ref=e30]: menus-test
+      - generic [aria-hidden] [ref=e72]: /
+      - strong [ref=e73]: Database
+    - button "Cerrar sesión" [ref=e32] [cursor=pointer]
+  - generic [ref=e33]:
+    - complementary [ref=e74]:
+      - generic [ref=e75]:
+        - paragraph [ref=e76]: Proyecto
+        - paragraph [ref=e77]: menus-test
+      - navigation "Navegación del proyecto" [ref=e78]:
+        - button "Resumen" [ref=e79] [cursor=pointer]
+        - button "Table Editor 1" [ref=e81] [cursor=pointer]:
+          - generic [ref=e82]: Table Editor
+          - generic [ref=e83]: "1"
+        - button "SQL" [ref=e84] [cursor=pointer]
+        - button "Database" [ref=e86] [cursor=pointer]
+        - button "Conexión" [ref=e88] [cursor=pointer]
+      - button "Volver a proyectos" [ref=e91] [cursor=pointer]
+      - paragraph [ref=e93]: Sesión activa · válida solo en esta pestaña
+    - main [ref=e94]:
+      - tabpanel "Database" [ref=e255]:
+        - region "Database" [ref=e257]:
+          - generic [ref=e259]:
+            - heading "Database" [level=2] [ref=e260]
+            - paragraph [ref=e261]: menus-test · catálogo y administración
+          - generic [ref=e262]:
+            - button "Tablas" [ref=e263] [cursor=pointer]
+            - button "Functions" [pressed] [ref=e264] [cursor=pointer]
+            - button "Triggers" [ref=e265] [cursor=pointer]
+            - button "Indexes" [ref=e266] [cursor=pointer]
+            - button "Policies" [ref=e267] [cursor=pointer]
+            - button "Backups" [ref=e268] [cursor=pointer]
+            - button "Migrations" [ref=e269] [cursor=pointer]
+            - button "Actualizar" [ref=e270] [cursor=pointer]
+          - status [ref=e313]: "SQL copiado: DROP FUNCTION contar_productos()"
+          - paragraph [ref=e296]:
+            - text: Las funciones PostgreSQL se crean/editan con SQL (usa
+            - code [ref=e297]: CREATE OR REPLACE FUNCTION
+            - text: ). Puedes eliminarlas desde aquí.
+          - table [ref=e299]:
+            - rowgroup [ref=e300]:
+              - row [ref=e301]:
+                - columnheader "Nombre" [ref=e302]
+                - columnheader "Argumentos" [ref=e303]
+                - columnheader "Retorno" [ref=e304]
+                - columnheader "Acciones" [ref=e305]
+            - rowgroup [ref=e306]:
+              - row [ref=e314]:
+                - cell "contar_productos" [ref=e308]
+                - cell "-" [ref=e309]
+                - cell "integer" [ref=e310]
+                - cell [ref=e315]:
+                  - button "Copiado" [active] [pressed] [ref=e316] [cursor=pointer]

@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace DomiBase.IntegrationTests;
 
 [Collection(AuthRepositoryCollection.Name)]
+[Trait("Category", "Legacy")]
 public sealed class AuthServiceDirectTests(AuthRepositoryFixture fixture)
 {
     [Fact]

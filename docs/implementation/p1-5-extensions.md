@@ -1,5 +1,7 @@
 # P1.5 — Catálogo de extensiones PostgreSQL
 
+> **Documento histórico (2026-12-07).** Describe capacidades que ya no forman parte de la superficie soportada. El código se conserva pero está apagado por defecto (`DOMIBASE_ENABLE_LEGACY_MODULES=false`). Ver `docs/implementation/scope-matrix.md`.
+
 **Fecha:** 2026-11-17  
 **Estado:** completado y verificado.  
 **Objetivo:** permitir al propietario consultar e instalar/desinstalar un conjunto acotado de extensiones PostgreSQL por proyecto, sin SQL arbitrario, sin secretos en el panel y sin exponer administración en el Runtime Plane.

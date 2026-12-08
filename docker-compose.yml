@@ -1,5 +1,9 @@
 name: domibase
 
+# Full local stack: PostgreSQL, the API and the admin panel. All ports stay bound
+# to loopback. Images are built locally only; nothing is published.
+# The API and panel can also run directly on Windows with `dotnet run` / `npm run dev`.
+
 services:
   postgres:
     image: postgres:18-alpine
@@ -39,8 +43,12 @@ services:
       RUNTIME_DB_HOST: postgres
       RUNTIME_DB_PORT: "5432"
       DOMIBASE_CORS_ORIGINS: "http://localhost:4325,http://127.0.0.1:5190"
+      DOMIBASE_ENABLE_LEGACY_MODULES: ${DOMIBASE_ENABLE_LEGACY_MODULES:-false}
       STORAGE_ROOT: /app/storage
       BACKUP_ROOT: /app/backups
+      BACKUP_TOOL_MODE: process
+      BACKUP_PG_DUMP_PATH: /usr/lib/postgresql/18/bin/pg_dump
+      BACKUP_PG_RESTORE_PATH: /usr/lib/postgresql/18/bin/pg_restore
     ports:
       - "127.0.0.1:${DOMIBASE_API_PORT:-5080}:8080"
     volumes:

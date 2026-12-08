@@ -1,5 +1,7 @@
 # Auth — subfase 2.3: endpoints `/auth/v1` — completada
 
+> **Documento histórico (2026-12-07).** Describe capacidades que ya no forman parte de la superficie soportada. El código se conserva pero está apagado por defecto (`DOMIBASE_ENABLE_LEGACY_MODULES=false`). Ver `docs/implementation/scope-matrix.md`.
+
 Tercera subfase de la Fase 2 de producto (ver `auth-plan.md`). Expone el registro, login, refresh y logout de usuarios finales por proyecto.
 
 ## Entregado

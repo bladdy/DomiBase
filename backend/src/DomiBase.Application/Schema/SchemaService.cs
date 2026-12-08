@@ -36,6 +36,16 @@ public sealed class SchemaService(
         CancellationToken cancellationToken = default) =>
         InspectAsync(projectId, "schema.functions", catalog.ListFunctionsAsync, cancellationToken);
 
+    public Task<ControlResult<IReadOnlyList<SchemaIndex>>> ListIndexesAsync(
+        Guid projectId,
+        CancellationToken cancellationToken = default) =>
+        InspectAsync(projectId, "schema.indexes", catalog.ListIndexesAsync, cancellationToken);
+
+    public Task<ControlResult<IReadOnlyList<SchemaTrigger>>> ListTriggersAsync(
+        Guid projectId,
+        CancellationToken cancellationToken = default) =>
+        InspectAsync(projectId, "schema.triggers", catalog.ListTriggersAsync, cancellationToken);
+
     public Task<ControlResult<IReadOnlyList<SchemaColumn>>> ListColumnsAsync(
         Guid projectId,
         string table,

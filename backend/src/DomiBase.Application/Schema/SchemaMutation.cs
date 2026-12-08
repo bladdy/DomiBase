@@ -56,6 +56,9 @@ public sealed record CreateTableMutation(string Table, IReadOnlyList<ColumnDefin
 public sealed record DropTableMutation(string Table)
     : SchemaMutation("schema.table.drop");
 
+public sealed record RenameTableMutation(string Table, string NewName)
+    : SchemaMutation("schema.table.rename");
+
 public sealed record AddColumnMutation(string Table, ColumnDefinition Column)
     : SchemaMutation("schema.column.add");
 
@@ -79,6 +82,9 @@ public sealed record CreateIndexMutation(
 
 public sealed record DropIndexMutation(string Table, string Name)
     : SchemaMutation("schema.index.drop");
+
+public sealed record DropTriggerMutation(string Table, string Name)
+    : SchemaMutation("schema.trigger.drop");
 
 public sealed record CreatePolicyMutation(
     string Table,

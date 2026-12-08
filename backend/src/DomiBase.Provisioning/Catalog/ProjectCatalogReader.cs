@@ -45,6 +45,44 @@ public sealed class ProjectCatalogReader(ProvisioningOptions options) : IProject
         ORDER BY p.proname, arguments;
         """;
 
+    private const string IndexesSql = """
+        SELECT t.relname::text AS table_name,
+               i.relname::text AS index_name,
+               ix.indisunique AS is_unique,
+               ix.indisprimary AS is_primary,
+               pg_catalog.pg_get_indexdef(ix.indexrelid) AS definition
+        FROM pg_catalog.pg_index ix
+        JOIN pg_catalog.pg_class t ON t.oid = ix.indrelid
+        JOIN pg_catalog.pg_class i ON i.oid = ix.indexrelid
+        JOIN pg_catalog.pg_namespace n ON n.oid = t.relnamespace
+        WHERE n.nspname = @schema
+        ORDER BY t.relname, i.relname;
+        """;
+
+    private const string TriggersSql = """
+        SELECT c.relname::text AS table_name,
+               tg.tgname::text AS trigger_name,
+               CASE
+                   WHEN (tg.tgtype & 2) <> 0 THEN 'BEFORE'
+                   WHEN (tg.tgtype & 64) <> 0 THEN 'INSTEAD OF'
+                   ELSE 'AFTER'
+               END AS timing,
+               concat_ws(', ',
+                   CASE WHEN (tg.tgtype & 4) <> 0 THEN 'INSERT' END,
+                   CASE WHEN (tg.tgtype & 8) <> 0 THEN 'DELETE' END,
+                   CASE WHEN (tg.tgtype & 16) <> 0 THEN 'UPDATE' END,
+                   CASE WHEN (tg.tgtype & 32) <> 0 THEN 'TRUNCATE' END) AS events,
+               p.proname::text AS function_name,
+               tg.tgenabled <> 'D' AS enabled
+        FROM pg_catalog.pg_trigger tg
+        JOIN pg_catalog.pg_class c ON c.oid = tg.tgrelid
+        JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+        JOIN pg_catalog.pg_proc p ON p.oid = tg.tgfoid
+        WHERE n.nspname = @schema
+          AND NOT tg.tgisinternal
+        ORDER BY c.relname, tg.tgname;
+        """;
+
     private const string ColumnsSql = """
         SELECT col.column_name::text,
                col.udt_name::text,
@@ -118,6 +156,35 @@ public sealed class ProjectCatalogReader(ProvisioningOptions options) : IProject
             database,
             FunctionsSql,
             reader => new SchemaFunction(reader.GetString(0), reader.GetString(1), reader.GetString(2)),
+            cancellationToken);
+
+    public Task<IReadOnlyList<SchemaIndex>> ListIndexesAsync(
+        string database,
+        CancellationToken cancellationToken = default) =>
+        ReadAsync(
+            database,
+            IndexesSql,
+            reader => new SchemaIndex(
+                reader.GetString(0),
+                reader.GetString(1),
+                reader.GetBoolean(2),
+                reader.GetBoolean(3),
+                reader.GetString(4)),
+            cancellationToken);
+
+    public Task<IReadOnlyList<SchemaTrigger>> ListTriggersAsync(
+        string database,
+        CancellationToken cancellationToken = default) =>
+        ReadAsync(
+            database,
+            TriggersSql,
+            reader => new SchemaTrigger(
+                reader.GetString(0),
+                reader.GetString(1),
+                reader.GetString(2),
+                reader.IsDBNull(3) ? "" : reader.GetString(3),
+                reader.GetString(4),
+                reader.GetBoolean(5)),
             cancellationToken);
 
     public async Task<IReadOnlyList<SchemaColumn>> ListColumnsAsync(

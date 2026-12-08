@@ -7,24 +7,23 @@ using Npgsql;
 namespace DomiBase.IntegrationTests;
 
 /// <summary>
-/// Real PostgreSQL verification of the administrative SQL editor: JSON-shaped results, row
-/// caps, read-only enforcement, timeout, safe errors and audit trail. Each test owns its project.
+/// Real PostgreSQL verification of the administrative SQL console: DDL/DML/SELECT execution,
+/// row caps, timeout, safe errors and audit trail. Each test owns its project.
 /// </summary>
 public sealed class SqlQueryTests(DomiBaseWebApplicationFactory factory)
     : IClassFixture<DomiBaseWebApplicationFactory>
 {
-    private const string Table = "sql_items";
-
     [Fact]
     public async Task Query_ReturnsTypedColumnsAndJsonRows()
     {
         await using var project = await CreateProjectAsync();
-        await SeedAsync(project);
         using var admin = factory.CreateAdminClient();
+
+        await ExecuteOkAsync(admin, project.Id, "CREATE TABLE public.sql_items (id int4 PRIMARY KEY, nombre text NOT NULL)");
+        await ExecuteOkAsync(admin, project.Id, "INSERT INTO public.sql_items (id, nombre) VALUES (1, 'alfa'), (2, 'beta')");
 
         var response = await ExecuteAsync(admin, project.Id, "SELECT id, nombre FROM sql_items ORDER BY id");
 
-        Assert.True(response.StatusCode == HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var root = json.RootElement;
@@ -35,39 +34,52 @@ public sealed class SqlQueryTests(DomiBaseWebApplicationFactory factory)
         Assert.Equal("nombre", root.GetProperty("columns")[1].GetString());
         Assert.Equal(1, root.GetProperty("rows")[0].GetProperty("id").GetInt32());
         Assert.Equal("alfa", root.GetProperty("rows")[0].GetProperty("nombre").GetString());
-        Assert.Equal(2, root.GetProperty("rows")[1].GetProperty("id").GetInt32());
     }
 
     [Fact]
-    public async Task Query_WithCteAndJsonValues_Works()
+    public async Task DdlAndDml_StatementsExecute()
     {
         await using var project = await CreateProjectAsync();
-        await SeedAsync(project);
         using var admin = factory.CreateAdminClient();
 
-        var response = await ExecuteAsync(
-            admin,
-            project.Id,
-            "WITH datos AS (SELECT id, nombre FROM sql_items) SELECT id, nombre FROM datos WHERE id = 2");
+        var create = await ExecuteAsync(admin, project.Id, "CREATE TABLE public.clientes (id serial PRIMARY KEY, nombre text NOT NULL)");
+        Assert.Equal(HttpStatusCode.OK, create.StatusCode);
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.Equal(1, json.RootElement.GetProperty("rowCount").GetInt32());
-        Assert.Equal("beta", json.RootElement.GetProperty("rows")[0].GetProperty("nombre").GetString());
+        var alter = await ExecuteAsync(admin, project.Id, "ALTER TABLE public.clientes ADD COLUMN activo boolean NOT NULL DEFAULT true");
+        Assert.Equal(HttpStatusCode.OK, alter.StatusCode);
+
+        var insert = await ExecuteAsync(admin, project.Id, "INSERT INTO public.clientes (nombre) VALUES ('Ana') RETURNING id, nombre, activo");
+        Assert.Equal(HttpStatusCode.OK, insert.StatusCode);
+        using (var insertJson = JsonDocument.Parse(await insert.Content.ReadAsStringAsync()))
+        {
+            Assert.Equal(1, insertJson.RootElement.GetProperty("rowCount").GetInt32());
+            Assert.Equal("Ana", insertJson.RootElement.GetProperty("rows")[0].GetProperty("nombre").GetString());
+            Assert.True(insertJson.RootElement.GetProperty("rows")[0].GetProperty("activo").GetBoolean());
+        }
+
+        var update = await ExecuteAsync(admin, project.Id, "UPDATE public.clientes SET nombre = 'Ana Maria' WHERE nombre = 'Ana'");
+        Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+        using (var updateJson = JsonDocument.Parse(await update.Content.ReadAsStringAsync()))
+        {
+            Assert.Equal(1, updateJson.RootElement.GetProperty("rowCount").GetInt32());
+            Assert.Empty(updateJson.RootElement.GetProperty("columns").EnumerateArray());
+        }
+
+        var select = await ExecuteAsync(admin, project.Id, "SELECT nombre, activo FROM public.clientes");
+        using var selectJson = JsonDocument.Parse(await select.Content.ReadAsStringAsync());
+        Assert.Equal("Ana Maria", selectJson.RootElement.GetProperty("rows")[0].GetProperty("nombre").GetString());
     }
 
     [Fact]
     public async Task Query_RespectsRowCapAndReportsTruncation()
     {
         await using var project = await CreateProjectAsync();
-        await SeedAsync(project);
         using var admin = factory.CreateAdminClient();
 
-        var response = await ExecuteAsync(
-            admin,
-            project.Id,
-            "SELECT id FROM sql_items ORDER BY id",
-            maxRows: 1);
+        await ExecuteOkAsync(admin, project.Id, "CREATE TABLE public.sql_items (id int4 PRIMARY KEY, nombre text NOT NULL)");
+        await ExecuteOkAsync(admin, project.Id, "INSERT INTO public.sql_items (id, nombre) VALUES (1,'alfa'),(2,'beta')");
+
+        var response = await ExecuteAsync(admin, project.Id, "SELECT id FROM sql_items ORDER BY id", maxRows: 1);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
@@ -76,24 +88,19 @@ public sealed class SqlQueryTests(DomiBaseWebApplicationFactory factory)
     }
 
     [Theory]
-    [InlineData("INSERT INTO sql_items (id, nombre) VALUES (99, 'mal')")]
-    [InlineData("UPDATE sql_items SET nombre = 'mal'")]
-    [InlineData("DELETE FROM sql_items")]
-    [InlineData("CREATE TABLE sql_bad (id int4)")]
     [InlineData("SELECT 1; DROP TABLE sql_items")]
-    [InlineData("SELECT nextval('sql_seq')")]
     [InlineData("SELECT set_config('search_path', 'pg_catalog', false)")]
-    public async Task WriteOrInjectedStatement_IsRejectedWithoutTouchingData(string sql)
+    [InlineData("COPY sql_items TO STDOUT")]
+    public async Task DangerousStatement_IsRejected(string sql)
     {
         await using var project = await CreateProjectAsync();
-        await SeedAsync(project);
         using var admin = factory.CreateAdminClient();
+        await ExecuteOkAsync(admin, project.Id, "CREATE TABLE public.sql_items (id int4 PRIMARY KEY, nombre text NOT NULL)");
 
         var response = await ExecuteAsync(admin, project.Id, sql);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal("VALIDATION_ERROR", await ReadErrorCodeAsync(response));
-        Assert.Equal(2, await CountRowsAsync(project));
     }
 
     [Fact]
@@ -117,11 +124,7 @@ public sealed class SqlQueryTests(DomiBaseWebApplicationFactory factory)
         await using var project = await CreateProjectAsync();
         using var admin = factory.CreateAdminClient();
 
-        var response = await ExecuteAsync(
-            admin,
-            project.Id,
-            "SELECT pg_sleep(3)",
-            timeoutMs: 250);
+        var response = await ExecuteAsync(admin, project.Id, "SELECT pg_sleep(3)", timeoutMs: 250);
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.Equal("CONFLICT", await ReadErrorCodeAsync(response));
@@ -131,12 +134,11 @@ public sealed class SqlQueryTests(DomiBaseWebApplicationFactory factory)
     public async Task Query_IsAuditedWithoutSqlOrSecrets()
     {
         await using var project = await CreateProjectAsync();
-        await SeedAsync(project);
         using var admin = factory.CreateAdminClient();
+        await ExecuteOkAsync(admin, project.Id, "CREATE TABLE public.sql_items (id int4 PRIMARY KEY, nombre text NOT NULL)");
+        await ExecuteOkAsync(admin, project.Id, "INSERT INTO public.sql_items (id, nombre) VALUES (1, 'alfa')");
 
-        Assert.Equal(
-            HttpStatusCode.OK,
-            (await ExecuteAsync(admin, project.Id, "SELECT id FROM sql_items WHERE id = 1")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await ExecuteAsync(admin, project.Id, "SELECT id FROM sql_items WHERE id = 1")).StatusCode);
 
         await using var control = new NpgsqlConnection(factory.ControlConnectionString);
         await control.OpenAsync();
@@ -144,7 +146,7 @@ public sealed class SqlQueryTests(DomiBaseWebApplicationFactory factory)
             """
             SELECT details::text
             FROM audit_entries
-            WHERE target_id = @id AND action = 'sql.query'
+            WHERE target_id = @id AND action = 'sql.execute'
             ORDER BY occurred_at DESC
             LIMIT 1
             """,
@@ -163,8 +165,8 @@ public sealed class SqlQueryTests(DomiBaseWebApplicationFactory factory)
     {
         await using var own = await CreateProjectAsync();
         await using var other = await CreateProjectAsync();
-        await SeedAsync(other);
         using var admin = factory.CreateAdminClient();
+        await ExecuteOkAsync(admin, other.Id, "CREATE TABLE public.sql_items (id int4 PRIMARY KEY)");
 
         var response = await ExecuteAsync(admin, own.Id, "SELECT id FROM sql_items");
 
@@ -176,69 +178,21 @@ public sealed class SqlQueryTests(DomiBaseWebApplicationFactory factory)
     {
         var slug = "sql-" + Guid.NewGuid().ToString("N")[..8];
         using var admin = factory.CreateAdminClient();
-        var response = await admin.PostAsJsonAsync(
-            "/api/v1/projects",
-            new { slug, name = "SQL editor test" });
+        var response = await admin.PostAsJsonAsync("/api/v1/projects", new { slug, name = "SQL editor test" });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var id = json.RootElement.GetProperty("id").GetGuid();
         return new TestProject(factory, id, slug);
     }
 
-    private async Task OpenAndSeedAsync(TestProject project, Func<NpgsqlConnection, Task> action)
+    private static async Task ExecuteOkAsync(HttpClient admin, Guid projectId, string sql)
     {
-        var builder = new NpgsqlConnectionStringBuilder(factory.ProvisioningConnectionString)
-        {
-            Database = project.DatabaseName
-        };
-        await using var connection = new NpgsqlConnection(builder.ConnectionString);
-        await connection.OpenAsync();
-        await action(connection);
+        var response = await ExecuteAsync(admin, projectId, sql);
+        Assert.True(response.StatusCode == HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
     }
 
-    private Task SeedAsync(TestProject project) => OpenAndSeedAsync(project, async connection =>
-    {
-        // Act as the project owner, exactly like the P1.1 schema administration path, so the
-        // table is owned by the role the SQL editor uses.
-        await using (var role = new NpgsqlCommand($"SET ROLE \"{project.OwnerRole}\"", connection))
-        {
-            await role.ExecuteNonQueryAsync();
-        }
-
-        await using (var create = new NpgsqlCommand(
-            $"CREATE TABLE public.{Table} (id int4 PRIMARY KEY, nombre text NOT NULL)", connection))
-        {
-            await create.ExecuteNonQueryAsync();
-        }
-
-        await using (var insert = new NpgsqlCommand(
-            $"INSERT INTO public.{Table} (id, nombre) VALUES (1, 'alfa'), (2, 'beta')", connection))
-        {
-            await insert.ExecuteNonQueryAsync();
-        }
-    });
-
-    private async Task<int> CountRowsAsync(TestProject project)
-    {
-        var builder = new NpgsqlConnectionStringBuilder(factory.ProvisioningConnectionString)
-        {
-            Database = project.DatabaseName
-        };
-        await using var connection = new NpgsqlConnection(builder.ConnectionString);
-        await connection.OpenAsync();
-        await using var command = new NpgsqlCommand($"SELECT count(*)::int FROM public.{Table}", connection);
-        return (int)(await command.ExecuteScalarAsync())!;
-    }
-
-    private static Task<HttpResponseMessage> ExecuteAsync(
-        HttpClient admin,
-        Guid projectId,
-        string sql,
-        int? maxRows = null,
-        int? timeoutMs = null) =>
-        admin.PostAsJsonAsync(
-            $"/api/v1/projects/{projectId}/sql/query",
-            new { sql, maxRows, timeoutMs });
+    private static Task<HttpResponseMessage> ExecuteAsync(HttpClient admin, Guid projectId, string sql, int? maxRows = null, int? timeoutMs = null) =>
+        admin.PostAsJsonAsync($"/api/v1/projects/{projectId}/sql/query", new { sql, maxRows, timeoutMs });
 
     private static async Task<string?> ReadErrorCodeAsync(HttpResponseMessage response)
     {
@@ -246,19 +200,9 @@ public sealed class SqlQueryTests(DomiBaseWebApplicationFactory factory)
         return json.RootElement.GetProperty("error").GetProperty("code").GetString();
     }
 
-    private sealed class TestProject(
-        DomiBaseWebApplicationFactory factory,
-        Guid id,
-        string slug) : IAsyncDisposable
+    private sealed class TestProject(DomiBaseWebApplicationFactory factory, Guid id, string slug) : IAsyncDisposable
     {
         public Guid Id { get; } = id;
-
-        public string DatabaseName { get; } = ProjectNaming.ToDatabaseName(slug);
-
-        public string OwnerRole { get; } = ProjectNaming.ToOwnerRole(slug);
-
-        public ValueTask DisposeAsync() => new(
-            new ProjectCleanup(factory.ProvisioningConnectionString, factory.ControlConnectionString)
-                .DropProjectAsync(slug, Id));
+        public ValueTask DisposeAsync() => new(new ProjectCleanup(factory.ProvisioningConnectionString, factory.ControlConnectionString).DropProjectAsync(slug, Id));
     }
 }

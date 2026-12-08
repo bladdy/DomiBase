@@ -4,6 +4,7 @@ using DomiBase.Api.Endpoints;
 using DomiBase.Api.Http;
 using DomiBase.Api.Security;
 using DomiBase.Application.Backups;
+using DomiBase.Application.Configuration;
 using DomiBase.Application.Functions;
 using DomiBase.Application.Runtime;
 using DomiBase.Infrastructure;
@@ -21,6 +22,12 @@ var builder = WebApplication.CreateBuilder(args);
 // Local development only: fill missing configuration from the nearest .env file.
 // Real environment variables and appsettings always win.
 builder.Configuration.AddDomiBaseDotEnv(builder.Environment.ContentRootPath);
+
+// Retired capabilities (Auth, Storage, Functions, Realtime, SQL, migrations, extensions,
+// backups, audit) stay in the codebase but are not part of the supported product.
+// Disabled by default: when off, their routes are never mapped and answer 404.
+var legacyModulesEnabled = LegacyModules.IsEnabled(
+    builder.Configuration[LegacyModules.ConfigurationKey]);
 
 builder.Services.AddDomiBaseInfrastructure(builder.Configuration);
 builder.Services.AddDomiBaseProvisioning(builder.Configuration);
@@ -118,6 +125,10 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
+app.Logger.LogInformation(
+    "Legacy modules are {LegacyModulesState}.",
+    legacyModulesEnabled ? "enabled" : "disabled");
+
 app.UseMiddleware<ErrorHandlingMiddleware>();
 app.UseCors(RuntimeCorsPolicy);
 app.UseDomiBaseAdminAuthentication();
@@ -131,7 +142,8 @@ app.UseRateLimiter();
 app.Use(async (context, next) =>
 {
     var isRuntimeData = context.Request.Path.StartsWithSegments("/rest/v1");
-    var isFunctionInvocation = context.Request.Path.StartsWithSegments("/functions/v1");
+    var isFunctionInvocation = legacyModulesEnabled &&
+        context.Request.Path.StartsWithSegments("/functions/v1");
     if (isRuntimeData || isFunctionInvocation)
     {
         var maxBodyBytes = isFunctionInvocation ? functionOptions.MaxInputBytes : runtimeOptions.MaxBodyBytes;
@@ -159,23 +171,30 @@ app.Use(async (context, next) =>
 app.MapSystemEndpoints();
 app.MapControlEndpoints();
 app.MapSchemaControlEndpoints();
-app.MapMigrationControlEndpoints();
-app.MapSqlQueryControlEndpoints();
 app.MapDataPreviewControlEndpoints();
 app.MapDataEditorControlEndpoints();
-app.MapExtensionControlEndpoints();
+app.MapSqlQueryControlEndpoints();
+app.MapMigrationControlEndpoints();
 app.MapBackupControlEndpoints();
-app.MapAuditControlEndpoints();
 app.MapAdminAuthEndpoints();
-app.MapAuthEndpoints();
 app.MapRuntimeEndpoints();
-app.MapStorageControlEndpoints();
-app.MapStorageRuntimeEndpoints();
-app.MapFunctionControlEndpoints();
-app.MapFunctionRuntimeEndpoints();
-// Limits the HTTP/SSE/WebSocket handshake, not individual WebSocket frames.
-app.MapHub<DomiBase.Infrastructure.Realtime.RealtimeHub>("/realtime/v1")
-    .RequireRateLimiting("runtime");
+
+if (legacyModulesEnabled)
+{
+    // Retired administrative surface: extensions and audit.
+    app.MapExtensionControlEndpoints();
+    app.MapAuditControlEndpoints();
+
+    // Retired runtime surface: end-user auth, storage, functions and realtime.
+    app.MapAuthEndpoints();
+    app.MapStorageControlEndpoints();
+    app.MapStorageRuntimeEndpoints();
+    app.MapFunctionControlEndpoints();
+    app.MapFunctionRuntimeEndpoints();
+    // Limits the HTTP/SSE/WebSocket handshake, not individual WebSocket frames.
+    app.MapHub<DomiBase.Infrastructure.Realtime.RealtimeHub>("/realtime/v1")
+        .RequireRateLimiting("runtime");
+}
 
 if (app.Environment.IsDevelopment())
 {

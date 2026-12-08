@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.SignalR.Client;
 namespace DomiBase.IntegrationTests;
 
 [Collection(RealtimeCollection.Name)]
+[Trait("Category", "Legacy")]
 public sealed class RealtimeTests(RealtimeFixture fixture)
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);

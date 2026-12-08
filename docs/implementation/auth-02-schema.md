@@ -1,5 +1,7 @@
 # Auth — subfase 2.2: esquema y provisioning — completada
 
+> **Documento histórico (2026-12-07).** Describe capacidades que ya no forman parte de la superficie soportada. El código se conserva pero está apagado por defecto (`DOMIBASE_ENABLE_LEGACY_MODULES=false`). Ver `docs/implementation/scope-matrix.md`.
+
 Segunda subfase de la Fase 2 de producto (ver `auth-plan.md`). Extiende el provisioning y la capa de infraestructura para soportar usuarios finales por proyecto.
 
 ## Entregado

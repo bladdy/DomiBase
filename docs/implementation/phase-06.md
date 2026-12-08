@@ -1,5 +1,7 @@
 # Fase 6 — Ejemplo Astro e integración real — completada
 
+> **Documento histórico (2026-12-07).** Describe capacidades que ya no forman parte de la superficie soportada. El código se conserva pero está apagado por defecto (`DOMIBASE_ENABLE_LEGACY_MODULES=false`). Ver `docs/implementation/scope-matrix.md`.
+
 ## Objetivo
 Entregar `examples/astro-example`: una aplicación Astro SSR real que consume el SDK propio `@domibase/client` contra el Runtime API local, demostrando INSERT/SELECT/UPDATE/DELETE, aislamiento entre proyectos y rechazo de claves inválidas, revocadas y ausentes. Todo ello con **solo PostgreSQL en Docker**; Astro, API y SDK se ejecutan directamente en Windows.
 

@@ -5,6 +5,7 @@ using System.Text.Json;
 namespace DomiBase.IntegrationTests;
 
 [Collection(FunctionsCollection.Name)]
+[Trait("Category", "Legacy")]
 public sealed class FunctionsTests
 {
     private readonly FunctionsFixture _fixture;

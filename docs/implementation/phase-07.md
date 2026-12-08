@@ -1,5 +1,7 @@
 # Fase 7 — Validación final — completada
 
+> **Documento histórico (2026-12-07).** Describe capacidades que ya no forman parte de la superficie soportada. El código se conserva pero está apagado por defecto (`DOMIBASE_ENABLE_LEGACY_MODULES=false`). Ver `docs/implementation/scope-matrix.md`.
+
 ## Objetivo
 Confirmar, contra el stack local real (PostgreSQL 18 en Docker + API + SDK), que los datos sobreviven un reinicio del contenedor, que el aislamiento y la seguridad siguen activos después del reinicio, y que el repositorio no filtra secretos. No se modificó código de backend ni del Runtime.
 

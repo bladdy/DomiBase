@@ -1,5 +1,7 @@
 # P1.3 — Migraciones versionadas por proyecto
 
+> **Documento histórico (2026-12-07).** Describe capacidades que ya no forman parte de la superficie soportada. El código se conserva pero está apagado por defecto (`DOMIBASE_ENABLE_LEGACY_MODULES=false`). Ver `docs/implementation/scope-matrix.md`.
+
 **Fecha:** 2026-11-17  
 **Estado:** completado y verificado.  
 **Objetivo:** que el propietario pueda aplicar un historial de migraciones versionado e inmutable por proyecto desde la Control API, reutilizando el DDL validado de P1.1, sin SQL arbitrario y con idempotencia por versión+contenido.

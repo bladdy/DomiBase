@@ -1,5 +1,7 @@
 # Fase 3 de producto — Realtime — plan y decisiones
 
+> **Documento histórico (2026-12-07).** Describe capacidades que ya no forman parte de la superficie soportada. El código se conserva pero está apagado por defecto (`DOMIBASE_ENABLE_LEGACY_MODULES=false`). Ver `docs/implementation/scope-matrix.md`.
+
 ## Objetivo
 Eventos en tiempo real por proyecto/tabla: cuando una fila cambia en PostgreSQL, los clientes suscritos reciben una notificación **después del commit**, con autorización de canal basada en API key y, opcionalmente, en usuario autenticado.
 

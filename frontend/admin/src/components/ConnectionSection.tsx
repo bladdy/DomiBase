@@ -112,11 +112,12 @@ const { data, error } = await db
       <div className="leaf__group">
         <h3 className="leaf__group-title">API</h3>
         <dl className="facts">
-          <dt>URL de la API</dt>
+          <dt>URL pública de la API</dt>
           <dd className="mono">{client.apiUrl}</dd>
           <dt>API de datos</dt>
           <dd className="mono">/rest/v1/&lt;tabla&gt;</dd>
         </dl>
+        <p className="leaf__subtitle">Usa esta URL en el SDK (no la del panel). El panel solo proxyea la administración.</p>
         <button type="button" className="button button--small" onClick={() => void handleCopy("URL de la API", client.apiUrl)}>
           Copiar URL
         </button>
@@ -158,7 +159,7 @@ const { data, error } = await db
           </div>
         )}
         <button type="button" className="button button--primary button--small" onClick={() => void handleCreateKey()} disabled={busy}>
-          {busy ? "Creando…" : activePublicKeys.length === 0 ? "Crear clave pública" : "Rotar clave pública"}
+          {busy ? "Creando…" : activePublicKeys.length === 0 ? "Crear clave pública" : "Crear otra clave pública"}
         </button>
       </div>
 
@@ -171,8 +172,6 @@ const { data, error } = await db
           <dd className="mono">public</dd>
           <dt>Rol anónimo</dt>
           <dd className="mono">anon</dd>
-          <dt>Rol autenticado</dt>
-          <dd className="mono">authenticated</dd>
         </dl>
         <p className="leaf__subtitle">
           Las credenciales administrativas y la conexión privilegiada permanecen en el servidor.

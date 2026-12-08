@@ -1,5 +1,7 @@
 # Fase 5 de producto — Functions — plan y decisiones
 
+> **Documento histórico (2026-12-07).** Describe capacidades que ya no forman parte de la superficie soportada. El código se conserva pero está apagado por defecto (`DOMIBASE_ENABLE_LEGACY_MODULES=false`). Ver `docs/implementation/scope-matrix.md`.
+
 ## Objetivo
 Ejecutar código definido por el propietario por proyecto, con aislamiento real de procesos,
 límites estrictos y sin ejecutar código arbitrario dentro del proceso del Runtime API.

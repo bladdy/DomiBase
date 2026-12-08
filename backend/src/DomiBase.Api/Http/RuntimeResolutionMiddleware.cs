@@ -1,3 +1,4 @@
+using DomiBase.Application.Configuration;
 using DomiBase.Application.Runtime;
 
 namespace DomiBase.Api.Http;
@@ -6,20 +7,31 @@ namespace DomiBase.Api.Http;
 /// Resolves the public API key before rate limiting. A valid key becomes a project-scoped
 /// partition; missing or invalid keys fall back to the client address with defaults.
 /// </summary>
-public sealed class RuntimeResolutionMiddleware(RequestDelegate next)
+public sealed class RuntimeResolutionMiddleware(RequestDelegate next, IConfiguration configuration)
 {
-    private static readonly string[] RuntimePrefixes =
+    private static readonly string[] CoreRuntimePrefixes =
     [
-        "/rest/v1",
+        "/rest/v1"
+    ];
+
+    // Retired runtime areas. Only resolved while legacy modules are enabled so a disabled
+    // route never touches an API key or the control database.
+    private static readonly string[] LegacyRuntimePrefixes =
+    [
         "/storage/v1",
         "/functions/v1",
         "/auth/v1",
         "/realtime/v1"
     ];
 
+    private readonly string[] _runtimePrefixes = LegacyModules.IsEnabled(
+        configuration[LegacyModules.ConfigurationKey])
+            ? [.. CoreRuntimePrefixes, .. LegacyRuntimePrefixes]
+            : CoreRuntimePrefixes;
+
     public async Task InvokeAsync(HttpContext context, IRuntimeProjectResolver resolver)
     {
-        if (RuntimePrefixes.Any(prefix => context.Request.Path.StartsWithSegments(prefix)))
+        if (_runtimePrefixes.Any(prefix => context.Request.Path.StartsWithSegments(prefix)))
         {
             var apiKey = ReadApiKey(context);
             var result = string.IsNullOrWhiteSpace(apiKey)

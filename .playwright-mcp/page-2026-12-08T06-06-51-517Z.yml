@@ -1,0 +1,44 @@
+- generic [ref=f10e3]:
+  - banner [ref=f10e4]:
+    - generic [ref=f10e5]: DomiBase
+    - navigation "Ubicación actual" [ref=f10e9]:
+      - button "Proyectos" [ref=f10e10] [cursor=pointer]
+      - generic [aria-hidden] [ref=f10e11]: /
+      - generic [ref=f10e12]: menus-test
+    - button "Cerrar sesión" [ref=f10e14] [cursor=pointer]
+  - main [ref=f10e16]:
+    - region "Proyectos" [ref=f10e18]:
+      - generic [ref=f10e19]:
+        - generic [ref=f10e20]:
+          - heading "Proyectos" [level=2] [ref=f10e21]
+          - paragraph [ref=f10e22]: Estado real del provisioning y bases asignadas.
+        - button "Nuevo proyecto" [ref=f10e23] [cursor=pointer]
+      - table "Proyectos del Control Plane" [ref=f10e25]:
+        - caption [ref=f10e26]: Proyectos del Control Plane
+        - rowgroup [ref=f10e27]:
+          - row [ref=f10e28]:
+            - columnheader "Proyecto" [ref=f10e29]
+            - columnheader "Estado" [ref=f10e30]
+            - columnheader "Base de datos" [ref=f10e31]
+            - columnheader "Cupo" [ref=f10e32]
+            - columnheader "Creado" [ref=f10e33]
+            - columnheader "Acciones" [ref=f10e34]
+        - rowgroup [ref=f10e35]:
+          - row [ref=f10e36]:
+            - cell "menus-test Menus Test 01a251ba…" [ref=f10e37]:
+              - text: menus-test
+              - generic [ref=f10e38]: Menus Test
+              - generic "01a251ba-544b-7224-a6b9-079d8dd7ddb6" [ref=f10e39]: 01a251ba…
+            - cell "Ready" [ref=f10e40]
+            - cell "domibase_menus_test" [ref=f10e43]
+            - cell "300 / 60 s Heredado" [ref=f10e44]:
+              - text: "300"
+              - generic [ref=f10e45]: / 60 s
+              - generic [ref=f10e46]: Heredado
+            - cell "7 dic 2026, 12:18" [ref=f10e47]
+            - cell [ref=f10e48]:
+              - generic [ref=f10e49]:
+                - button "Abrir" [ref=f10e50] [cursor=pointer]
+                - button "Activo" [disabled] [ref=f10e51]
+                - button "Editar" [ref=f10e52] [cursor=pointer]
+                - button "Eliminar" [ref=f10e53] [cursor=pointer]

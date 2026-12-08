@@ -80,8 +80,15 @@ Error:
 - Transacción corta con `SET LOCAL ROLE`/`set_config(..., true)`; el contexto no sobrevive ni se filtra entre conexiones pooled.
 - Errores sin secretos, stack traces ni SQL interno.
 - Rate limiting por proyecto desde P1.4 (todas las claves del proyecto comparten cupo; claves inválidas o ausentes se limitan por IP con los defaults globales) y límites de payload/filas. El override se configura solo en la Control Plane; detalle en `docs/implementation/p1-4-rate-limits.md`.
-- Los backups y su restauración son operaciones exclusivas de la Control Plane (`/api/v1/projects/{id}/backups`, P1.6); ninguna clave pública ni ruta `/rest/v1` puede crear, descargar, borrar ni restaurar volcados.
-- La traza administrativa y los pasos de provisioning solo se leen desde la Control Plane (`GET /api/v1/audit` y `GET /api/v1/projects/{id}/provisioning-operations`, P1.7). Ninguna clave pública ni ruta `/rest/v1` puede consultarlos; `details`/`Error` se redactan y los filtros se validan contra allowlists antes de consultar la base de control.
+- Los backups y su restauración son operaciones exclusivas de la Control Plane (`/api/v1/projects/{id}/backups`, P1.6); ninguna clave pública ni ruta `/rest/v1` puede crear, descargar, borrar ni restaurar volcados. **Latente**: solo existe con `DOMIBASE_ENABLE_LEGACY_MODULES=true`.
+- La traza administrativa y los pasos de provisioning solo se leen desde la Control Plane (`GET /api/v1/audit` y `GET /api/v1/projects/{id}/provisioning-operations`, P1.7). Ninguna clave pública ni ruta `/rest/v1` puede consultarlos; `details`/`Error` se redactan y los filtros se validan contra allowlists antes de consultar la base de control. `GET /api/v1/audit` es **latente** (mismo flag); `provisioning-operations` sigue activo.
+
+## Superficie retirada
+
+Por defecto (`DOMIBASE_ENABLE_LEGACY_MODULES=false`) el host no mapea `/auth/v1`, `/storage/v1`,
+`/functions/v1`, `/realtime/v1`, `/api/v1/audit`, `/api/v1/projects/{id}/sql/query`,
+`/migrations`, `/extensions` ni `/backups`: responden `404` sin resolver la API key ni tocar la
+base de control. Matriz completa en `docs/implementation/scope-matrix.md`.
 
 ## Vista previa administrativa (Control Plane; no Runtime)
 

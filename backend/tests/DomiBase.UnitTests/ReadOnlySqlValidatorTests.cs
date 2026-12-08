@@ -3,8 +3,8 @@ using DomiBase.Application.Query;
 namespace DomiBase.UnitTests;
 
 /// <summary>
-/// The editor accepts exactly one read-only statement and cannot be fooled by write keywords
-/// hidden in literals, comments or dollar-quoted text.
+/// The admin SQL console accepts one normal SQL statement (SELECT/DDL/DML) but rejects
+/// multiple statements and dangerous session/file operations.
 /// </summary>
 public class ReadOnlySqlValidatorTests
 {
@@ -14,13 +14,15 @@ public class ReadOnlySqlValidatorTests
     [InlineData("WITH recientes AS (SELECT id FROM contactos) SELECT * FROM recientes")]
     [InlineData("SELECT 1;")]
     [InlineData("SELECT 'DROP TABLE contactos' AS texto")]
-    [InlineData("SELECT \"update\" FROM contactos")]
-    [InlineData("SELECT $$UPDATE contactos SET id = 1$$ AS texto")]
-    [InlineData("SELECT $tag$DELETE FROM contactos$tag$ AS texto")]
-    [InlineData("SELECT 1 -- INSERT INTO contactos VALUES (1)")]
-    [InlineData("/* UPDATE contactos */ SELECT 1")]
-    [InlineData("SELECT pg_sleep(0)")]
-    public void TryValidate_AcceptsReadOnlyStatements(string sql)
+    [InlineData("CREATE TABLE clientes (id serial primary key, nombre text not null)")]
+    [InlineData("ALTER TABLE clientes ADD COLUMN activo boolean DEFAULT true")]
+    [InlineData("INSERT INTO clientes (nombre) VALUES ('Ana')")]
+    [InlineData("UPDATE clientes SET nombre = 'Ana Maria' WHERE id = 1")]
+    [InlineData("DELETE FROM clientes WHERE id = 1")]
+    [InlineData("DROP TABLE clientes")]
+    [InlineData("TRUNCATE contactos")]
+    [InlineData("INSERT INTO contactos(nombre) VALUES ('x') RETURNING id")]
+    public void TryValidate_AcceptsSingleStatements(string sql)
     {
         Assert.True(ReadOnlySqlValidator.TryValidate(sql, out var statement, out var error), error);
         Assert.NotEmpty(statement);
@@ -28,19 +30,13 @@ public class ReadOnlySqlValidatorTests
     }
 
     [Theory]
-    [InlineData("INSERT INTO contactos VALUES (1)")]
-    [InlineData("UPDATE contactos SET nombre = 'x'")]
-    [InlineData("DELETE FROM contactos")]
-    [InlineData("DROP TABLE contactos")]
-    [InlineData("CREATE TABLE otro (id int4)")]
-    [InlineData("TRUNCATE contactos")]
-    [InlineData("GRANT SELECT ON contactos TO anon")]
-    [InlineData("SELECT 1 INTO nueva_tabla")]
-    [InlineData("SELECT nextval('secuencia')")]
     [InlineData("SELECT set_config('search_path', 'pg_catalog', false)")]
     [InlineData("SELECT pg_read_file('/etc/passwd')")]
-    [InlineData("WITH borrar AS (DELETE FROM contactos RETURNING id) SELECT * FROM borrar")]
-    public void TryValidate_RejectsWritesAndDangerousFunctions(string sql)
+    [InlineData("COPY contactos TO STDOUT")]
+    [InlineData("DO $$ BEGIN END $$")]
+    [InlineData("BEGIN; SELECT 1")]
+    [InlineData("SET search_path = public")]
+    public void TryValidate_RejectsDangerousOperations(string sql)
     {
         Assert.False(ReadOnlySqlValidator.TryValidate(sql, out _, out var error));
         Assert.NotNull(error);

@@ -1,5 +1,7 @@
 # Roadmap de implementación
 
+> **Documento histórico (2026-12-07).** Describe capacidades que ya no forman parte de la superficie soportada. El código se conserva pero está apagado por defecto (`DOMIBASE_ENABLE_LEGACY_MODULES=false`). Ver `docs/implementation/scope-matrix.md`.
+
 ## Contexto (2026-11-16)
 - Repositorio `C:\Proyectos\DomiBase`, rama `main` sincronizada con `origin/main`.
 - Desarrollo en Windows; destino futuro Ubuntu 26.04.1 LTS (16 GB) con Docker Engine y Portainer.

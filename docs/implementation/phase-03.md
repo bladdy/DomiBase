@@ -1,5 +1,7 @@
 # Fase 3 — Control Plane y provisioning — completada
 
+> **Documento histórico (2026-12-07).** Describe capacidades que ya no forman parte de la superficie soportada. El código se conserva pero está apagado por defecto (`DOMIBASE_ENABLE_LEGACY_MODULES=false`). Ver `docs/implementation/scope-matrix.md`.
+
 ## Objetivo
 Convertir el contrato placeholder `/api/v1` en un Control Plane real sobre `domibase_control`: migración EF Core, proyectos, API keys públicas con hash, provisioning idempotente de la base y roles de cada proyecto, y auditoría. El Runtime continúa en 501 hasta la Fase 4.
 

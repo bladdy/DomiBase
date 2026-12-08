@@ -21,3 +21,9 @@ public sealed record SchemaView(string Name);
 
 /// <summary>A user-defined SQL function in a project database.</summary>
 public sealed record SchemaFunction(string Name, string Arguments, string ReturnType);
+
+/// <summary>An index defined on a public table.</summary>
+public sealed record SchemaIndex(string Table, string Name, bool Unique, bool Primary, string Definition);
+
+/// <summary>A trigger defined on a public table.</summary>
+public sealed record SchemaTrigger(string Table, string Name, string Timing, string Events, string Function, bool Enabled);

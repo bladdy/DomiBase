@@ -1,3 +1,4 @@
+using DomiBase.Application.Configuration;
 using DomiBase.Application.Extensions;
 using DomiBase.Application.Projects;
 using DomiBase.Application.Query;
@@ -29,7 +30,9 @@ public static class ProvisioningServiceCollectionExtensions
         services.AddSingleton(new ProvisioningOptions
         {
             ConnectionString = connectionString,
-            AdminDatabase = configuration["PROVISIONING_ADMIN_DATABASE"] ?? "postgres"
+            AdminDatabase = configuration["PROVISIONING_ADMIN_DATABASE"] ?? "postgres",
+            EnableLegacyModules = LegacyModules.IsEnabled(
+                configuration[LegacyModules.ConfigurationKey])
         });
 
         services.AddSingleton<IProvisioningConnectionFactory, ProvisioningConnectionFactory>();

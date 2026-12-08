@@ -75,6 +75,23 @@ export interface SchemaFunction {
   readonly returnType: string;
 }
 
+export interface SchemaIndex {
+  readonly table: string;
+  readonly name: string;
+  readonly unique: boolean;
+  readonly primary: boolean;
+  readonly definition: string;
+}
+
+export interface SchemaTrigger {
+  readonly table: string;
+  readonly name: string;
+  readonly timing: string;
+  readonly events: string;
+  readonly function: string;
+  readonly enabled: boolean;
+}
+
 export interface SchemaColumn {
   readonly name: string;
   readonly type: string;
@@ -392,6 +409,27 @@ function toError(payload: unknown, status: number): ControlApiError {
  * HTTP client for the private Control Plane. The token is kept only in memory;
  * callers decide where it comes from. Fetch is injectable for tests.
  */
+function configuredPublicApiUrl(): string | null {
+  const value = (import.meta.env.VITE_DOMIBASE_PUBLIC_API_URL as string | undefined)?.trim();
+  return value ? value.replace(/\/+$/, "") : null;
+}
+
+function defaultPublicApiUrl(apiRoot: string): string {
+  if (apiRoot.startsWith("http")) return apiRoot;
+  const origin = browserOriginOr("http://localhost:5080");
+  try {
+    const url = new URL(origin);
+    // Local docker/dev panel runs on 5190 while the public API runs on 5080.
+    if ((url.hostname === "localhost" || url.hostname === "127.0.0.1") && url.port === "5190") {
+      url.port = "5080";
+      return url.origin;
+    }
+  } catch {
+    // fall through
+  }
+  return origin;
+}
+
 export class ControlClient {
   private readonly baseUrl: string;
   private readonly loginUrl: string;
@@ -405,7 +443,8 @@ export class ControlClient {
     this.loginUrl = (options.loginUrl ?? `${apiRoot}/admin/v1/login`).replace(/\/+$/, "");
     this.apiUrlValue = (
       options.apiUrl ??
-      (apiRoot.startsWith("http") ? apiRoot : browserOriginOr("http://localhost:5080"))
+      configuredPublicApiUrl() ??
+      defaultPublicApiUrl(apiRoot)
     ).replace(/\/+$/, "");
     this.fetchImpl = options.fetch ?? ((input, init) => globalThis.fetch(input, init));
     this.tokenValue = options.token && options.token.length > 0 ? options.token : null;
@@ -640,6 +679,22 @@ export class ControlClient {
     );
   }
 
+  listSchemaIndexes(projectId: string, signal?: AbortSignal): Promise<SchemaIndex[]> {
+    return this.request<SchemaIndex[]>(
+      `/projects/${encodeURIComponent(projectId)}/schema/indexes`,
+      {},
+      signal
+    );
+  }
+
+  listSchemaTriggers(projectId: string, signal?: AbortSignal): Promise<SchemaTrigger[]> {
+    return this.request<SchemaTrigger[]>(
+      `/projects/${encodeURIComponent(projectId)}/schema/triggers`,
+      {},
+      signal
+    );
+  }
+
   listSchemaColumns(projectId: string, table: string, signal?: AbortSignal): Promise<SchemaColumn[]> {
     return this.request<SchemaColumn[]>(
       `/projects/${encodeURIComponent(projectId)}/schema/tables/${encodeURIComponent(table)}/columns`,
@@ -663,6 +718,38 @@ export class ControlClient {
   dropTable(projectId: string, table: string, signal?: AbortSignal): Promise<SchemaMutationResult> {
     return this.request<SchemaMutationResult>(
       `/projects/${encodeURIComponent(projectId)}/schema/tables/${encodeURIComponent(table)}`,
+      { method: "DELETE" },
+      signal
+    );
+  }
+
+  renameTable(projectId: string, table: string, name: string, signal?: AbortSignal): Promise<SchemaMutationResult> {
+    return this.request<SchemaMutationResult>(
+      `/projects/${encodeURIComponent(projectId)}/schema/tables/${encodeURIComponent(table)}`,
+      { method: "PATCH", body: JSON.stringify({ name }) },
+      signal
+    );
+  }
+
+  createIndex(projectId: string, table: string, input: { name: string; columns: string[]; unique?: boolean }, signal?: AbortSignal): Promise<SchemaMutationResult> {
+    return this.request<SchemaMutationResult>(
+      `/projects/${encodeURIComponent(projectId)}/schema/tables/${encodeURIComponent(table)}/indexes`,
+      { method: "POST", body: JSON.stringify(input) },
+      signal
+    );
+  }
+
+  dropIndex(projectId: string, table: string, index: string, signal?: AbortSignal): Promise<SchemaMutationResult> {
+    return this.request<SchemaMutationResult>(
+      `/projects/${encodeURIComponent(projectId)}/schema/tables/${encodeURIComponent(table)}/indexes/${encodeURIComponent(index)}`,
+      { method: "DELETE" },
+      signal
+    );
+  }
+
+  dropTrigger(projectId: string, table: string, trigger: string, signal?: AbortSignal): Promise<SchemaMutationResult> {
+    return this.request<SchemaMutationResult>(
+      `/projects/${encodeURIComponent(projectId)}/schema/tables/${encodeURIComponent(table)}/triggers/${encodeURIComponent(trigger)}`,
       { method: "DELETE" },
       signal
     );

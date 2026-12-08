@@ -6,6 +6,7 @@ using System.Text.Json;
 namespace DomiBase.IntegrationTests;
 
 [Collection(StorageCollection.Name)]
+[Trait("Category", "Legacy")]
 public sealed class StorageTests
 {
     private readonly StorageFixture _fixture;

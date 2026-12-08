@@ -1,5 +1,7 @@
 # P1.7 — Visor de auditoría y logs de provisioning
 
+> **Documento histórico (2026-12-07).** Describe capacidades que ya no forman parte de la superficie soportada. El código se conserva pero está apagado por defecto (`DOMIBASE_ENABLE_LEGACY_MODULES=false`). Ver `docs/implementation/scope-matrix.md`.
+
 **Fecha:** 2026-11-18  
 **Estado:** implementado, probado y documentado.  
 **Alcance:** lectura acotada de la traza administrativa y del historial de pasos de provisioning desde la Control Plane, con filtros validados, redacción de secretos y una pestaña **Auditoría** en el panel privado. No se construyó ni publicó la imagen Docker de la API; no se tocó el homelab.

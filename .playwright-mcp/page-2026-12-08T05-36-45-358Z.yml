@@ -1,0 +1,73 @@
+- generic [ref=e21]:
+  - banner [ref=e22]:
+    - generic [ref=e23]: DomiBase
+    - navigation "Ubicación actual" [ref=e27]:
+      - button "Proyectos" [ref=e28] [cursor=pointer]
+      - generic [aria-hidden] [ref=e29]: /
+      - generic [ref=e30]: menus-test
+      - generic [aria-hidden] [ref=e72]: /
+      - strong [ref=e73]: Database
+    - button "Cerrar sesión" [ref=e32] [cursor=pointer]
+  - generic [ref=e33]:
+    - complementary [ref=e74]:
+      - generic [ref=e75]:
+        - paragraph [ref=e76]: Proyecto
+        - paragraph [ref=e77]: menus-test
+      - navigation "Navegación del proyecto" [ref=e78]:
+        - button "Resumen" [ref=e79] [cursor=pointer]
+        - button "Table Editor 1" [ref=e81] [cursor=pointer]:
+          - generic [ref=e82]: Table Editor
+          - generic [ref=e83]: "1"
+        - button "SQL" [ref=e84] [cursor=pointer]
+        - button "Database" [ref=e86] [cursor=pointer]
+        - button "Conexión" [ref=e88] [cursor=pointer]
+      - button "Volver a proyectos" [ref=e91] [cursor=pointer]
+      - paragraph [ref=e93]: Sesión activa · válida solo en esta pestaña
+    - main [ref=e94]:
+      - tabpanel "Database" [ref=e255]:
+        - region "Database" [ref=e257]:
+          - generic [ref=e259]:
+            - heading "Database" [level=2] [ref=e260]
+            - paragraph [ref=e261]: menus-test · catálogo y administración
+          - generic [ref=e262]:
+            - button "Tablas" [ref=e263] [cursor=pointer]
+            - button "Functions" [ref=e264] [cursor=pointer]
+            - button "Triggers" [ref=e265] [cursor=pointer]
+            - button "Indexes" [active] [pressed] [ref=e266] [cursor=pointer]
+            - button "Policies" [ref=e267] [cursor=pointer]
+            - button "Backups" [ref=e268] [cursor=pointer]
+            - button "Migrations" [ref=e269] [cursor=pointer]
+            - button "Actualizar" [ref=e270] [cursor=pointer]
+          - generic [ref=e431]:
+            - generic [ref=e432]:
+              - generic [ref=e433]: Tabla
+              - combobox "Tabla" [ref=e434]:
+                - option "productos" [selected]
+            - generic [ref=e435]:
+              - generic [ref=e436]: Nombre
+              - textbox "Nombre" [ref=e437]:
+                - /placeholder: idx_tabla_col
+            - generic [ref=e438]:
+              - generic [ref=e439]: Columnas (coma)
+              - textbox "Columnas (coma)" [ref=e440]:
+                - /placeholder: col1,col2
+            - generic [ref=e441]:
+              - checkbox "Único" [ref=e442]
+              - text: Único
+            - button "Crear índice" [disabled] [ref=e443]
+          - table [ref=e445]:
+            - rowgroup [ref=e446]:
+              - row [ref=e447]:
+                - columnheader "Tabla" [ref=e448]
+                - columnheader "Nombre" [ref=e449]
+                - columnheader "Tipo" [ref=e450]
+                - columnheader "Definición" [ref=e451]
+                - columnheader "Acciones" [ref=e452]
+            - rowgroup [ref=e453]:
+              - row [ref=e454]:
+                - cell "productos" [ref=e455]
+                - cell "productos_pkey" [ref=e456]
+                - cell "PRIMARY" [ref=e457]
+                - cell "CREATE UNIQUE INDEX productos_pkey ON public.productos USING btree (id)" [ref=e458]
+                - cell "PK" [ref=e459]
+          - paragraph [ref=e460]: "Para \"editar\" un índice: elimínalo y créalo de nuevo."

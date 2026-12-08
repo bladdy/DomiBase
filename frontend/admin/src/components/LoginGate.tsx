@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { BrandMark } from "./BrandMark";
 
 interface LoginGateProps {
   readonly error: string | null;
@@ -28,7 +29,7 @@ export function LoginGate({ error, busy, onLogin }: LoginGateProps) {
   return (
     <main className="gate">
       <div className="gate__sheet">
-        <div className="gate__mark" aria-hidden="true" />
+        <BrandMark className="gate__mark" />
         <p className="gate__brand">DomiBase</p>
         <h1 className="gate__title">Consola de administración</h1>
         <p className="gate__lead">

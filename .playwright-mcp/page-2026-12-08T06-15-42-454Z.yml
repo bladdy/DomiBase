@@ -1,0 +1,44 @@
+- generic [ref=f14e6]:
+  - banner [ref=f14e7]:
+    - generic [ref=f14e8]: DomiBase
+    - navigation "Ubicación actual" [ref=f14e12]:
+      - button "Proyectos" [ref=f14e13] [cursor=pointer]
+      - generic [aria-hidden] [ref=f14e14]: /
+      - generic [ref=f14e15]: menus-test
+    - button "Cerrar sesión" [ref=f14e17] [cursor=pointer]
+  - main [ref=f14e19]:
+    - region "Proyectos" [ref=f14e21]:
+      - generic [ref=f14e22]:
+        - generic [ref=f14e23]:
+          - heading "Proyectos" [level=2] [ref=f14e24]
+          - paragraph [ref=f14e25]: Estado real del provisioning y bases asignadas.
+        - button "Nuevo proyecto" [ref=f14e26] [cursor=pointer]
+      - table "Proyectos del Control Plane" [ref=f14e28]:
+        - caption [ref=f14e29]: Proyectos del Control Plane
+        - rowgroup [ref=f14e30]:
+          - row [ref=f14e31]:
+            - columnheader "Proyecto" [ref=f14e32]
+            - columnheader "Estado" [ref=f14e33]
+            - columnheader "Base de datos" [ref=f14e34]
+            - columnheader "Cupo" [ref=f14e35]
+            - columnheader "Creado" [ref=f14e36]
+            - columnheader "Acciones" [ref=f14e37]
+        - rowgroup [ref=f14e38]:
+          - row [ref=f14e39]:
+            - cell "menus-test Menus Test 01a251ba…" [ref=f14e40]:
+              - text: menus-test
+              - generic [ref=f14e41]: Menus Test
+              - generic "01a251ba-544b-7224-a6b9-079d8dd7ddb6" [ref=f14e42]: 01a251ba…
+            - cell "Ready" [ref=f14e43]
+            - cell "domibase_menus_test" [ref=f14e46]
+            - cell "300 / 60 s Heredado" [ref=f14e47]:
+              - text: "300"
+              - generic [ref=f14e48]: / 60 s
+              - generic [ref=f14e49]: Heredado
+            - cell "7 dic 2026, 12:18" [ref=f14e50]
+            - cell [ref=f14e51]:
+              - generic [ref=f14e52]:
+                - button "Abrir" [ref=f14e53] [cursor=pointer]
+                - button "Activo" [disabled] [ref=f14e54]
+                - button "Editar" [ref=f14e55] [cursor=pointer]
+                - button "Eliminar" [ref=f14e56] [cursor=pointer]

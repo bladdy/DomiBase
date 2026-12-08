@@ -1,5 +1,7 @@
 # Realtime — subfase 3.1: backend SignalR
 
+> **Documento histórico (2026-12-07).** Describe capacidades que ya no forman parte de la superficie soportada. El código se conserva pero está apagado por defecto (`DOMIBASE_ENABLE_LEGACY_MODULES=false`). Ver `docs/implementation/scope-matrix.md`.
+
 Primera subfase de la Fase 3 de producto. Detalle de decisiones en `realtime-plan.md`.
 
 ## Entregado

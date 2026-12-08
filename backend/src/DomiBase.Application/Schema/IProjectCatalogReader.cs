@@ -19,6 +19,10 @@ public interface IProjectCatalogReader
         string table,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<SchemaIndex>> ListIndexesAsync(string database, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<SchemaTrigger>> ListTriggersAsync(string database, CancellationToken cancellationToken = default);
+
     /// <summary>Non-secret description usable in diagnostics.</summary>
     string Describe();
 }

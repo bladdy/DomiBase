@@ -583,9 +583,10 @@ export function MigrationSection({
         <>
           <Notice title="Planes tipados, sin SQL">
             El panel envía versiones, identificadores, tipos y plantillas de política allowlisted. El servidor
-            calcula el checksum, ejecuta el DDL como propietario y audita la operación. Las operaciones
-            <code> add_column </code> y <code>alter_column</code> no se ofrecen aquí porque el parser comparte
-            el campo <code>type</code> con el tipo SQL; deben aplicarse desde la Control API.
+            calcula el checksum, ejecuta el DDL como propietario y audita la operación. Los cambios de columnas
+            (<code>add_column</code>/<code>alter_column</code>) no están disponibles en este formulario: usa
+            <strong>Table Editor</strong> o <strong>SQL</strong>. Aquí puedes aplicar <code>create_table</code>,
+            políticas, índices o <code>drop_*</code> como migración versionada.
           </Notice>
 
           {error ? <Notice tone="error" title="No se pudo leer el historial">{error}</Notice> : null}

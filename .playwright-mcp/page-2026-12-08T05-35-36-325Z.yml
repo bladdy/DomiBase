@@ -1,0 +1,16 @@
+- main [ref=e3]:
+  - generic [ref=e4]:
+    - paragraph [ref=e7]: DomiBase
+    - heading "Consola de administración" [level=1] [ref=e8]
+    - paragraph [ref=e9]: Acceso privado del propietario. Gestiona proyectos, tablas y registros desde aquí.
+    - generic [ref=e10]:
+      - generic [ref=e11]:
+        - generic [ref=e12]: Usuario
+        - textbox "Usuario" [ref=e13]
+      - generic [ref=e14]:
+        - generic [ref=e15]: Contraseña
+        - generic [ref=e16]:
+          - textbox "Contraseña" [ref=e17]
+          - button "Mostrar" [ref=e18] [cursor=pointer]
+        - paragraph [ref=e19]: La sesión firmada se guarda solo en esta pestaña y caduca automáticamente.
+      - button "Entrar" [ref=e20] [cursor=pointer]

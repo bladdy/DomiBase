@@ -11,6 +11,7 @@ namespace DomiBase.IntegrationTests;
 /// own project and verifies live catalog state, DDL idempotency, owner-role execution,
 /// project isolation and non-secret audit entries.
 /// </summary>
+[Trait("Category", "Legacy")]
 public sealed class ExtensionTests(DomiBaseWebApplicationFactory factory)
     : IClassFixture<DomiBaseWebApplicationFactory>
 {

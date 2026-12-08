@@ -7,6 +7,7 @@ namespace DomiBase.SecurityTests;
 /// Audit reads are Control Plane only. A public Runtime key must never reveal administrative
 /// history, and no response may echo configured secrets or raw diagnostics.
 /// </summary>
+[Trait("Category", "Legacy")]
 public class AuditSecurityTests(SecurityWebApplicationFactory factory)
     : IClassFixture<SecurityWebApplicationFactory>
 {

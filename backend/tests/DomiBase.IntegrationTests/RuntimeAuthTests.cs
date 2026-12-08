@@ -6,6 +6,7 @@ using DomiBase.Api.Endpoints;
 namespace DomiBase.IntegrationTests;
 
 [Collection(RuntimeAuthCollection.Name)]
+[Trait("Category", "Legacy")]
 public sealed class RuntimeAuthTests(RuntimeAuthFixture fixture)
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);

@@ -8,6 +8,7 @@ namespace DomiBase.IntegrationTests;
 /// Real PostgreSQL coverage for the read-only audit viewer: project-scoped filtering,
 /// bounded pagination, validation errors and redaction of legacy secret-shaped diagnostics.
 /// </summary>
+[Trait("Category", "Legacy")]
 public class AuditViewerTests
 {
     private static readonly Guid MissingProjectId = Guid.Parse("99999999-9999-7999-8999-999999999999");

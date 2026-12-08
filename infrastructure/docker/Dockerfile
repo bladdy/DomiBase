@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# DomiBase API image (future). Prepared, but intentionally NOT built or published yet.
+# DomiBase API image. Built locally by docker compose; not published.
 # Build context: the repository root. See infrastructure/docker/README.md.
 
 # ---------- Build stage ----------
@@ -28,9 +28,17 @@ RUN dotnet publish backend/src/DomiBase.Api/DomiBase.Api.csproj \
 # Pinned ASP.NET Core 10 runtime image (Ubuntu 24.04 LTS), digest captured 2026-11-17.
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble@sha256:bfd912c83295ce66d4b706ebb8541b9f14259b0e76fbb88b2751f58ce2399d2e AS runtime
 
-# curl is used only by the container HEALTHCHECK. No package index is kept.
+# curl: container HEALTHCHECK. postgresql-client-18: logical backups (pg_dump/pg_restore)
+# matching the PostgreSQL 18 server. PGDG repo is used because Ubuntu noble ships an older client.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl \
+    && apt-get install -y --no-install-recommends curl ca-certificates gnupg \
+    && install -d /usr/share/postgresql-common/pgdg \
+    && curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | gpg --dearmor -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.gpg \
+    && . /etc/os-release \
+    && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.gpg] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" > /etc/apt/sources.list.d/pgdg.list \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends postgresql-client-18 \
+    && apt-get purge -y --auto-remove gnupg \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

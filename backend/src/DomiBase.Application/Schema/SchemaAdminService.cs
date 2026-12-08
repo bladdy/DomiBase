@@ -133,11 +133,13 @@ public sealed class SchemaAdminService(
     {
         CreateTableMutation create => new(mutation.AuditAction, create.Table, null),
         DropTableMutation drop => new(mutation.AuditAction, drop.Table, null),
+        RenameTableMutation rename => new(mutation.AuditAction, rename.Table, rename.NewName),
         AddColumnMutation add => new(mutation.AuditAction, add.Table, add.Column.Name),
         AlterColumnMutation alter => new(mutation.AuditAction, alter.Table, alter.NewName ?? alter.Column),
         DropColumnMutation dropColumn => new(mutation.AuditAction, dropColumn.Table, dropColumn.Column),
         CreateIndexMutation createIndex => new(mutation.AuditAction, createIndex.Table, createIndex.Name),
         DropIndexMutation dropIndex => new(mutation.AuditAction, dropIndex.Table, dropIndex.Name),
+        DropTriggerMutation dropTrigger => new(mutation.AuditAction, dropTrigger.Table, dropTrigger.Name),
         CreatePolicyMutation createPolicy => new(mutation.AuditAction, createPolicy.Table, createPolicy.Name),
         AlterPolicyMutation alterPolicy => new(mutation.AuditAction, alterPolicy.Table, alterPolicy.Name),
         DropPolicyMutation dropPolicy => new(mutation.AuditAction, dropPolicy.Table, dropPolicy.Name),

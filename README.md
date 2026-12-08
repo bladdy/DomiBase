@@ -10,7 +10,7 @@ El panel (`frontend/admin`) tiene intencionalmente una superficie mínima:
 
 - **Proyectos:** crear, abrir, editar el cupo de Runtime y eliminar con confirmación por slug.
 - **Dentro de un proyecto:** **Resumen**, **Table Editor** y **Conexión**, más **Volver a proyectos**.
-- No hay pestañas de Auth de usuarios finales, Storage, Realtime, Functions, SQL Editor, Migraciones, Extensiones, Backups ni Auditoría. Su código backend/shared se conserva, pero no forma parte de la interfaz ni del SDK soportado.
+- No hay pestañas de Auth de usuarios finales, Storage, Realtime, Functions, SQL Editor, Migraciones, Extensiones, Backups ni Auditoría. Su código backend/shared se conserva pero está **desactivado por defecto**: con `DOMIBASE_ENABLE_LEGACY_MODULES=false` sus rutas no se mapean y responden 404. No forma parte de la interfaz ni del SDK soportado.
 
 Detalle de decisiones, endpoints y verificación: `docs/implementation/admin-minimal-scope.md`.
 
@@ -28,25 +28,32 @@ Detalle de decisiones, endpoints y verificación: `docs/implementation/admin-min
 - **Control Plane:** login del propietario, proyectos, provisioning, API keys, esquema/RLS tipados y metadatos. Endpoints privados bajo `/api/v1` y `/admin/v1`. Nunca accesible con una clave pública.
 - **Runtime Plane:** API pública de datos `/rest/v1`, resuelta server-side por API key, con GRANT/RLS reales, SQL parametrizado y errores normalizados. No expone administración.
 - Ambas áreas comparten proceso pero separan servicios, autenticación y conexiones; la extracción futura no requiere rediseñar contratos.
-- Solo PostgreSQL corre en Docker durante el desarrollo (`127.0.0.1:5433`). API, panel, SDK, ejemplo y tests corren directamente en Windows.
+- Dos modos locales: stack completo en Docker (PostgreSQL + API + panel) o solo PostgreSQL en Docker con API/panel en Windows. Ambos publican únicamente en loopback.
 
 ## Arranque local
 
 ```powershell
-docker compose up -d                              # solo PostgreSQL
-dotnet run --project backend/src/DomiBase.Api     # API en http://127.0.0.1:5080
-cd frontend/admin; cmd /c npm run dev             # panel en http://127.0.0.1:5190
+# Stack completo en Docker (imágenes locales, sin publicar)
+docker compose up -d --build
+# API: http://127.0.0.1:5080 · Panel: http://127.0.0.1:5190
+
+# Alternativa: solo PostgreSQL en Docker y API/panel en Windows
+docker compose up -d postgres
+dotnet run --project backend/src/DomiBase.Api
+cd frontend/admin; cmd /c npm run dev
 ```
 
 El panel usa usuario/contraseña de `DOMIBASE_ADMIN_USERNAME` / `DOMIBASE_ADMIN_PASSWORD` y guarda la sesión `dbsess_` firmada solo en `sessionStorage`. `DOMIBASE_ADMIN_TOKEN` queda reservado a servicios y tests. Copia `.env.example` a `.env` y genera valores reales fuera de Git.
 
 ## Estado verificado
 
-- Backend: **491 tests** en verde (311 unitarios, 134 de integración contra PostgreSQL real, 46 de seguridad).
+- Backend: **502 tests** en verde (311 unitarios, 145 de integración contra PostgreSQL real, 46 de seguridad). Por defecto se ejecuta la superficie soportada (`--filter "Category!=Legacy"`); los tests de las capacidades retiradas corren aparte con `DOMIBASE_ENABLE_LEGACY_MODULES=true`. Comandos en `docs/development/local-setup.md`.
 - SDK: **70 tests** en verde; exports activos limitados a `createClient`, tipos, `QueryBuilder` y `DomiBaseError`.
-- Panel: **57 tests** en verde y `tsc --noEmit` limpio.
+- Panel: **63 tests** en verde y `tsc --noEmit` limpio.
 - Ejemplo Astro: `astro check` sin errores.
 - Criterio E2E: crear `paneles-solares`, provisionar su base, crear `contactos`, insertar y leer un contacto con el SDK, y demostrar aislamiento/RLS. Registro en `docs/implementation/admin-minimal-e2e.md`.
+- Con el flag apagado, `/auth/v1`, `/storage/v1`, `/functions/v1`, `/realtime/v1` y los grupos administrativos retirados responden 404 (`LegacySurfaceTests`), y los proyectos nuevos no crean el esquema `auth` (`ProvisioningLifecycleTests`).
+- Captura de pantalla de la sesión de login: `.impeccable/review/login-page.png` — registrada en la revisión del panel administrativo.
 
 ## Principio
 
@@ -58,6 +65,7 @@ Implementación propia. Sin `@supabase/supabase-js`, GoTrue ni PostgREST. Sin bi
 - `PRODUCT.md` — superficie y principios del producto.
 - `docs/architecture/` — arquitectura, contrato REST y seguridad.
 - `docs/implementation/admin-minimal-scope.md` — estado vigente del panel minimalista.
+- `docs/implementation/scope-matrix.md` — qué está soportado, qué queda latente tras el flag y qué es histórico.
 - `docs/implementation/` — roadmap e informes históricos por fase.
 - `docs/sdk/api-contract.md` — contrato soportado del SDK.
 - `frontend/admin/README.md` — uso del panel.

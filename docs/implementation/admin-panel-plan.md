@@ -1,5 +1,7 @@
 # Fase 6 (post-MVP) — Panel privado de administración
 
+> **Documento histórico (2026-12-07).** Describe capacidades que ya no forman parte de la superficie soportada. El código se conserva pero está apagado por defecto (`DOMIBASE_ENABLE_LEGACY_MODULES=false`). Ver `docs/implementation/scope-matrix.md`.
+
 ## Estado
 
 Completada y verificada localmente. Es la primera entrega posterior al MVP funcional de Fases 1–5. El prefijo “Fase 6” ya se usa para el ejemplo Astro dentro del MVP; en la documentación se distingue como **Fase 6 — Panel privado**.
@@ -81,6 +83,8 @@ No se añade SQL arbitrario ni editor libre. `add_column` y `alter_column` queda
 - `npm.cmd run build` — build de producción con CSP inyectado.
 - Backend: build limpio y 182 tests en verde (109 unitarios, 64 de integración y 9 de seguridad), incluidos los nuevos tests de introspección, auditoría y rechazo de credenciales.
 - Playwright/Chrome headless sobre el build: **20 comprobaciones en verde**, sin errores de consola. Cubren pestañas y orientación reactiva, sesión conservada tras recarga, un solo `h1` y sin kicker, cambio de panel, clave revocada, emisión de clave y no filtrado al cambiar de proyecto, IDs únicos de diálogo, sin desbordamiento en 1440×900 y 390×844, y tabla con semántica preservada y desplazamiento horizontal en móvil. Capturas en `.impeccable/review/`.
+- Capturas adicionales de la sesión administrativa:
+  - `.impeccable/review/login-page.png` — página de login (sin token).
 - Verificación adicional de la pestaña Esquema con Chrome headless + CDP contra la API real: pestaña activa, panel visible, un solo `h1` (“Esquema”), subtítulo `paneles-solares · esquema public`, tres agrupaciones, fila real `contactos`, sin desbordamiento en 1440×900 ni 390×844 y **cero errores de consola / respuestas 4xx**. Se añadió un favicon en línea para eliminar el único `404` de `/favicon.ico`. Capturas: `.impeccable/review/schema-desktop.png` y `schema-mobile.png`.
 - `impeccable detect --json --target frontend/admin` — sin hallazgos.
 - Verificación de la extensión de migraciones: **34/34 tests del panel** (22 preexistentes + 3 de cliente + 9 del planificador) y build de producción correcto.

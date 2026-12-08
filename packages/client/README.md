@@ -3,8 +3,9 @@
 SDK TypeScript propio de DomiBase para la API pública de datos (`/rest/v1`). Permite consultar y escribir filas usando la API key pública de un proyecto.
 
 > **Versión actual:** `0.1.0` (tag `latest`).  
-> **API incluida:** Fase 1 — CRUD de datos.  
-> **No incluido en esta versión:** `auth`, `realtime`, `storage` ni `functions`.
+> **API incluida:** Fase 1 — CRUD de datos (`/rest/v1`).  
+> **Superficie latente (opcional):** `auth`, `realtime`, `storage`, `functions`.  
+> Actívalas con el flag `DOMIBASE_ENABLE_LEGACY_MODULES=true`.
 
 El SDK es solo un cliente HTTP: **no incluye servidor, PostgreSQL ni panel de administración**. Necesitas un backend DomiBase accesible y un proyecto provisionado.
 
@@ -261,6 +262,36 @@ npm pack --dry-run
 ```
 
 En PowerShell, si la política bloquea `npm.ps1`, usa `cmd /c npm ...`.
+
+## Superficie latente (opcional)
+
+Algunos módulos del SDK están conservados en el paquete pero **apagados por defecto**. Para activarlos, pon el flag de entorno:
+
+```dotenv
+DOMIBASE_ENABLE_LEGACY_MODULES=true
+```
+
+### Efecto del flag:
+
+- `false` (predicado): las rutas legacy (`/auth/v1`, `/storage/v1`, `/functions/v1`, `/realtime/v1`) no están mapeadas y devuelven `404`. Los métodos deferred fallarán con `NETWORK_ERROR` / `RLS_DENIED`.
+- `true`: se activan las rutas legacy y los métodos `client.auth`, `client.storage`, `client.functions`, `client.realtime` funcionan como se documenta en sus archivos respectivos (`deferred/auth.ts`, `deferred/storage.ts`, `deferred/functions.ts`, `deferred/realtime.ts`).
+
+### Uso típico:
+
+```ts
+import { createClient } from "@domibase/client";
+
+// SDK estándar (Fase 1, siempre activo):
+const db = createClient({
+  url: "https://api.tudominio.com",
+  projectKey: "db_public_xxx"
+});
+
+// Cuando DOMIBASE_ENABLE_LEGACY_MODULES=true, también estarán disponibles:
+const { data } = await db.auth.signUp({ email: "user@example.com", password: "secret123" });
+const { data } = await db.storage.from("avatars").upload("path.jpg", buffer);
+const { data } = await db.functions.invoke("miFuncion", { input: "hola" });
+```
 
 ## Licencia
 

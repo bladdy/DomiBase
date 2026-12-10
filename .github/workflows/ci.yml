@@ -72,14 +72,15 @@ jobs:
       - name: Restore packages
         run: dotnet restore backend/DomiBase.sln
 
+      - name: Build
+        run: dotnet build backend/DomiBase.sln --nologo -v minimal
+
       - name: Apply control-plane migrations
         run: >-
           dotnet ef database update
           --project backend/src/DomiBase.Infrastructure
           --startup-project backend/src/DomiBase.Api
-
-      - name: Build
-        run: dotnet build backend/DomiBase.sln --nologo -v minimal
+          --no-build
 
       - name: Unit tests
         run: >-

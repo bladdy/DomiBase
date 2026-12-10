@@ -260,6 +260,8 @@ export interface DataPreviewResult {
   readonly columns: readonly string[];
   readonly rows: readonly Record<string, unknown>[];
   readonly rowCount: number;
+  /** Exact number of rows matching the filters before limit/offset. */
+  readonly total: number;
   readonly truncated: boolean;
 }
 

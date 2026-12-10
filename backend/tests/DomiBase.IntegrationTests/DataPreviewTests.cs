@@ -36,10 +36,49 @@ public sealed class DataPreviewTests(RuntimeProjectFixture fixture)
 
         Assert.Equal("anon", root.GetProperty("role").GetString());
         Assert.Equal(1, root.GetProperty("rowCount").GetInt32());
+        Assert.Equal(1, root.GetProperty("total").GetInt64());
         Assert.False(root.GetProperty("truncated").GetBoolean());
         Assert.Contains("email", root.GetProperty("columns").EnumerateArray().Select(c => c.GetString()));
         Assert.Equal(email, root.GetProperty("rows")[0].GetProperty("email").GetString());
         Assert.Equal("nuevo", root.GetProperty("rows")[0].GetProperty("estado").GetString());
+    }
+
+    [Fact]
+    public async Task Preview_ReportsExactTotalForPagedReads()
+    {
+        using var runtime = fixture.CreateRuntimeClientWithKey();
+        using var admin = fixture.Factory.CreateAdminClient();
+        var marker = "page-" + Guid.NewGuid().ToString("N")[..8];
+
+        for (var index = 0; index < 3; index++)
+        {
+            var insert = await runtime.PostAsJsonAsync(
+                "/rest/v1/contactos",
+                new { nombre = marker, email = $"{marker}-{index}@example.test" });
+            Assert.Equal(HttpStatusCode.Created, insert.StatusCode);
+        }
+
+        var basePath =
+            $"/api/v1/projects/{fixture.ProjectId}/data/tables/contactos/rows" +
+            $"?select=id&f=nombre.eq.{Uri.EscapeDataString(marker)}&limit=2";
+
+        var firstPage = await ReadPreviewAsync(admin, basePath + "&offset=0");
+        Assert.Equal(2, firstPage.GetProperty("rowCount").GetInt32());
+        Assert.Equal(3, firstPage.GetProperty("total").GetInt64());
+        Assert.True(firstPage.GetProperty("truncated").GetBoolean());
+
+        var secondPage = await ReadPreviewAsync(admin, basePath + "&offset=2");
+        Assert.Equal(1, secondPage.GetProperty("rowCount").GetInt32());
+        Assert.Equal(3, secondPage.GetProperty("total").GetInt64());
+        Assert.False(secondPage.GetProperty("truncated").GetBoolean());
+    }
+
+    private static async Task<JsonElement> ReadPreviewAsync(HttpClient admin, string url)
+    {
+        var response = await admin.GetAsync(url);
+        Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return json.RootElement.Clone();
     }
 
     [Fact]

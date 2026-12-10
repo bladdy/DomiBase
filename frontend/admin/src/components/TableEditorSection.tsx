@@ -636,11 +636,15 @@ export function TableEditorSection({
               <button type="button" className="button button--small" disabled={offset === 0 || busy} onClick={() => { setOffset(Math.max(0, offset - limit)); void loadRows(); }}>
                 Anterior
               </button>
-              <span className="muted">Desde {offset}</span>
+              <span className="muted">
+                {result
+                  ? `Página ${Math.floor(offset / Math.max(1, limit)) + 1} de ${Math.max(1, Math.ceil(result.total / Math.max(1, limit)))} · desde la fila ${offset}`
+                  : `Desde ${offset}`}
+              </span>
               <button
                 type="button"
                 className="button button--small"
-                disabled={!result || result.rows.length < limit || busy}
+                disabled={!result || busy || offset + result.rows.length >= result.total}
                 onClick={() => { setOffset(offset + limit); void loadRows(); }}
               >
                 Siguiente
@@ -649,7 +653,7 @@ export function TableEditorSection({
             {result ? (
               <>
                 <p className="sql-meta">
-                  Rol {result.role} · {result.rowCount} fila(s){result.truncated ? " · resultado truncado" : ""}
+                  Rol {result.role} · {result.rowCount} de {result.total} fila(s){result.truncated ? " · hay más resultados" : ""}
                 </p>
                 <div className="table-wrap">
                   <table className="data-table">

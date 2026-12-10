@@ -67,10 +67,15 @@ public interface IRuntimeProjectResolver
     Task TouchAsync(Guid apiKeyId, CancellationToken cancellationToken = default);
 }
 
-/// <summary>Rows plus the number of rows affected/returned.</summary>
+/// <summary>
+/// Rows plus the number of rows affected/returned. <see cref="Total"/> is populated only
+/// when the read explicitly requested it and holds the exact count of rows matching the
+/// filters before <c>LIMIT</c>/<c>OFFSET</c> (same role, claims and RLS).
+/// </summary>
 public sealed record RuntimeResultSet(
     IReadOnlyList<IReadOnlyDictionary<string, object?>> Rows,
-    int Affected);
+    int Affected,
+    long? Total = null);
 
 /// <summary>
 /// Executes validated Runtime operations against a project database inside a short

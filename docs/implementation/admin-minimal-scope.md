@@ -79,6 +79,8 @@ Detalle y comandos: `docs/implementation/scope-matrix.md` y `docs/development/lo
 
 Las filtros de escritura viajan como `f=columna.operador.valor`, acotados y validados en servidor. El panel no envía `role`, `database`, SQL ni `apikey`.
 
+La vista previa `GET .../data/tables/{table}/rows` devuelve `{ role, columns, rows, rowCount, total, truncated }`. `total` es el `COUNT(*)` exacto con los mismos filtros, rol `anon` y RLS que la página (se calcula en la misma transacción), y `truncated` indica que existen más filas tras la página (`offset + rowCount < total`). Así el Table Editor muestra «página X de Y» sin depender de que la última página venga llena.
+
 ### Claves y conexión
 
 - `GET|POST /api/v1/projects/{id}/keys`
@@ -112,16 +114,31 @@ Backend añadido para el editor:
 
 ## Verificación automática
 
+Última pasada de la superficie soportada (**2026-12-10**):
+
 | Comando | Resultado |
 | --- | --- |
-| `dotnet test backend/tests/DomiBase.UnitTests` | 311 passed |
-| `dotnet test backend/tests/DomiBase.IntegrationTests --filter "Category!=Legacy"` | 61 passed |
-| `dotnet test backend/tests/DomiBase.SecurityTests --filter "Category!=Legacy"` | 19 passed |
-| Flag legacy activo + `--filter "Category=Legacy"` | 84 Integration + 27 Security passed |
-| `npm test --prefix frontend/admin` | 63 passed |
+| `dotnet test backend/tests/DomiBase.UnitTests` | 321 passed |
+| `dotnet test backend/tests/DomiBase.IntegrationTests --filter "Category!=Legacy"` | 82 passed |
+| `dotnet test backend/tests/DomiBase.SecurityTests --filter "Category!=Legacy"` | 20 passed |
+| `npm test --prefix frontend/admin` | 76 passed (incluye cabeceras anti-framing) |
 | `npm run check --prefix frontend/admin` | sin errores |
-| `npm test --prefix packages/client` | 70 passed |
-| `npm run check --prefix examples/astro-example` | 0 errores |
+| `npm run build --prefix frontend/admin` | build con CSP |
+| `npm test --prefix packages/client` | 50 passed |
+| `npm run check --prefix examples/astro-example` | sin errores (reparado el `domibase.ts` duplicado y el `catch` repetido) |
+| `npm run build --prefix examples/astro-example` | build SSR `standalone` correcto |
+
+Los tests de las capacidades retiradas siguen ejecutándose en una pasada separada con
+`DOMIBASE_ENABLE_LEGACY_MODULES=true`; sus cifras no forman parte de esta tabla.
+
+## Cabeceras y despliegue
+
+El panel emite `frame-ancestors 'none'`, `X-Frame-Options: DENY`,
+`X-Content-Type-Options: nosniff` y `Referrer-Policy: no-referrer` como cabeceras HTTP
+reales desde `vite dev` y `vite preview` (el comando del contenedor). La verificación con
+`curl -sSI` y el bloque equivalente para el proxy de producción están en
+`docs/implementation/master-keys-runbook.md` §9. Los secretos maestros, su rotación,
+respaldo y recuperación están en el mismo runbook.
 
 ## Verificación E2E
 

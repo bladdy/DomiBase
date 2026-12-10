@@ -245,6 +245,7 @@ describe("ControlClient", () => {
       columns: ["id", "email"],
       rows: [{ id: "abc", email: "ana@example.test" }],
       rowCount: 1,
+      total: 1,
       truncated: false
     };
     const { fetchImpl, spy } = fetchSpy(jsonResponse(result));
@@ -285,7 +286,7 @@ describe("ControlClient", () => {
   });
 
   it("omits empty preview options instead of sending them to the server", async () => {
-    const { fetchImpl, spy } = fetchSpy(jsonResponse({ role: "anon", columns: [], rows: [], rowCount: 0, truncated: false }));
+    const { fetchImpl, spy } = fetchSpy(jsonResponse({ role: "anon", columns: [], rows: [], rowCount: 0, total: 0, truncated: false }));
     const client = new ControlClient({ token: "token", fetch: fetchImpl });
 
     await client.previewTableRows(project.id, "contactos", {

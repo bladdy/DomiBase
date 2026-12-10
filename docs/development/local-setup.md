@@ -57,16 +57,19 @@ Variables principales:
 - `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_CONTROL_DB`.
 - `CONTROL_DB_CONNECTION_STRING` (metadatos; obligatoria al arrancar la API).
 - `PROVISIONING_DB_CONNECTION_STRING` (administrativa, solo provisioning; obligatoria al arrancar).
-- `DOMIBASE_ADMIN_TOKEN` (mínimo 16 caracteres; obligatoria al arrancar).
-- `DOMIBASE_API_KEY_PEPPER` (mínimo 16 caracteres; obligatoria desde Fase 3; usar un valor aleatorio largo). Cambiarlo invalida todos los hashes de claves existentes.
-- `DOMIBASE_SECRETS_KEY` (obligatoria desde Fase 4): clave AES-256 en base64 que debe decodificar exactamente 32 bytes. Cifra las contraseñas de Runtime en `domibase_control`. Generar con `[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))`. Cambiarla invalida los ciphertexts existentes.
+- `DOMIBASE_ADMIN_TOKEN` (mínimo 16 caracteres; obligatoria al arrancar; solo servicios y tests).
+- `DOMIBASE_ADMIN_USERNAME`, `DOMIBASE_ADMIN_PASSWORD` (mínimo 12) y `DOMIBASE_ADMIN_SESSION_SECRET` (mínimo 32): login del propietario y firma de sesiones `dbsess_`.
+- `DOMIBASE_API_KEY_PEPPERS` (keyring; el primero firma las claves nuevas, el resto solo verifica; cada pepper mínimo 16 caracteres) o la histórica `DOMIBASE_API_KEY_PEPPER`.
+- `DOMIBASE_SECRETS_KEYS` (keyring AES-256, formato `id:base64`; el primero cifra y el resto solo descifra) o la histórica `DOMIBASE_SECRETS_KEY` para valores `v1`. Cada clave debe decodificar exactamente 32 bytes. Generar con `[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))`.
+- Rotación, respaldo y recuperación de ambos keyrings: `docs/implementation/master-keys-runbook.md`.
 - `RUNTIME_DB_HOST` / `RUNTIME_DB_PORT` (por defecto `127.0.0.1:5433`; el puerto cae a `DOMIBASE_POSTGRES_PORT`).
 - `RUNTIME_DB_SSL_MODE` (`Prefer` en desarrollo; endurecer en despliegue).
 - `RUNTIME_DB_MAX_POOL_SIZE` (20), `RUNTIME_DB_CONNECT_TIMEOUT_SECONDS` (10), `RUNTIME_DB_COMMAND_TIMEOUT_SECONDS` (15).
 - `RUNTIME_MAX_BODY_BYTES` (1 MiB), `RUNTIME_MAX_INSERT_ROWS` (100).
 - `RUNTIME_RATE_LIMIT_PERMITS` (300, rango 1–10000) y `RUNTIME_RATE_LIMIT_WINDOW_SECONDS` (60, rango 1–3600): defaults globales del limitador; un valor fuera de rango impide el arranque. Se pueden sobrescribir por proyecto con `PATCH /api/v1/projects/{id}/rate-limit`; `null` hereda estos defaults (`docs/implementation/p1-4-rate-limits.md`).
 - `DOMIBASE_CORS_ORIGINS` (opcional; orígenes separados por comas).
-- `DOMIBASE_ENABLE_LEGACY_MODULES` (`false` por defecto). Activa la superficie retirada (Auth, Storage, Functions, Realtime, SQL, migraciones, extensiones, backups y auditoría) solo para tests legacy o verificación histórica; no forma parte del producto. Ver `docs/implementation/scope-matrix.md`.
+- `DOMIBASE_ENABLE_AUTH` (`true` por defecto): mapea `/auth/v1` y la administración Auth por proyecto.
+- `DOMIBASE_ENABLE_LEGACY_MODULES` (`false` por defecto). Activa la superficie retirada (Storage, Functions, Realtime, Extensiones y Auditoría global) solo para tests legacy o verificación histórica; no forma parte del producto. Ver `docs/implementation/scope-matrix.md`.
 - `DOMIBASE_API_URL` para SDK/Astro.
 
 La API carga automáticamente el `.env` más cercano en el directorio del proyecto o sus padres. Las variables de entorno reales y `appsettings` siempre tienen prioridad; `.env` solo rellena claves ausentes.
@@ -163,6 +166,15 @@ Con `DOMIBASE_ENABLE_LEGACY_MODULES=false`, las rutas de Auth/Storage/Functions/
 
 Los tests de integración requieren PostgreSQL real, el `.env` local, `DOMIBASE_API_KEY_PEPPER` y `DOMIBASE_SECRETS_KEY`; crean y eliminan bases/roles `it-*` y metadatos temporales, y se ejecutan en serie. No se usa SQLite ni mocks para comportamiento PostgreSQL. Los tests de seguridad no requieren base de datos. El estado vigente de cada corrida se registra en `docs/implementation/admin-minimal-e2e.md` y `README.md`.
 
+### CI (GitHub Actions)
+
+`.github/workflows/ci.yml` se ejecuta en cada push/PR a `main`:
+
+- **Backend:** levanta el contenedor `domibase-postgres` del compose, espera el healthcheck, aplica las migraciones de `domibase_control`, compila la solución y ejecuta unitarios, integración y seguridad con `Category!=Legacy`.
+- **SDK, panel y Astro:** `npm ci` y tests del SDK; `check`, `test` y `build` del panel; `check` y `build` del ejemplo Astro.
+
+El workflow genera un `.env` de test a partir de `.env.example` (con una clave AES de 32 bytes solo para la corrida) y no publica imágenes ni despliega. Los tests legacy siguen ejecutándose solo en local con `DOMIBASE_ENABLE_LEGACY_MODULES=true`.
+
 ## 5. SDK (Fase 5, completado)
 ```powershell
 cd packages/client
@@ -171,7 +183,7 @@ cmd /c npm test        # build TypeScript + 50 tests
 cmd /c npm run build
 ```
 
-- Paquete `@domibase/client@0.1.0` publicado en npm con tag `latest`; el ejemplo Astro consume directamente el registry, sin dependencias locales ni scripts de build del SDK.
+- Paquete `@domibase/client@0.1.3` publicado en npm con tag `latest`; el ejemplo Astro consume directamente el registry, sin dependencias locales ni scripts de build del SDK.
 - `createClient`, `from`, query builder inmutable, `select`/`insert`/`update`/`delete`, filtros, `order`, `limit`, `range`, `abortSignal`, `single` y `maybeSingle`.
 - `fetch` inyectable, timeout y `AbortSignal`; compatible con Node.js, SSR y navegador sin acceder a `window` al importar.
 - Los tests usan `node --test` con un `fetch` simulado; la integración contra la API real y Astro se hace en la Fase 6.
@@ -193,7 +205,7 @@ cmd /c npm install
 cmd /c npm run dev        # http://localhost:4325
 ```
 
-- `examples/astro-example` consume la API local con `@domibase/client@0.1.0` desde npm en SSR (`output: "server"`, adaptador `@astrojs/node` standalone); cubre solo la API Fase 1.
+- `examples/astro-example` consume la API local con `@domibase/client@0.1.3` desde npm en SSR (`output: "server"`, adaptador `@astrojs/node` standalone); cubre solo la API Fase 1.
 - `scripts/dev/phase-06-demo.mjs` crea/reutiliza `paneles-solares` y `aislamiento-demo`, genera claves, aplica `contactos` con RLS, siembra filas y escribe `examples/astro-example/.env` (sin imprimir secretos). No crea bucket ni función de demo.
 - `scripts/dev/phase-06-verify-astro.mjs` verifica los formularios y la página `/diagnostico` contra el servidor en ejecución.
 - Puerto fijo **4325**: el `4321` por defecto puede estar ocupado por otra aplicación local.
@@ -296,7 +308,7 @@ Requiere `DOMIBASE_ENABLE_LEGACY_MODULES=true` (auditoría es superficie retirad
 - Si `docker info` falla: iniciar Docker Desktop y confirmar motor Linux.
 - Si el puerto `5433` está ocupado: cambiar `DOMIBASE_POSTGRES_PORT` en `.env` y documentarlo (evitar rangos reservados por Windows/Hyper-V).
 - Si `dotnet ef` falla por versión: ejecutar `dotnet tool restore` desde la raíz (el repo fija 10.0.15 en `dotnet-tools.json`).
-- Si la API no arranca por `DOMIBASE_ADMIN_TOKEN`, `DOMIBASE_API_KEY_PEPPER` o `DOMIBASE_SECRETS_KEY`: revisar `.env`; son obligatorias (token/pepper mínimo 16 caracteres; la clave de secretos debe decodificar exactamente 32 bytes en base64).
+- Si la API no arranca por `DOMIBASE_ADMIN_TOKEN`, `DOMIBASE_ADMIN_PASSWORD`, `DOMIBASE_ADMIN_SESSION_SECRET`, los keyrings de pepper/AES: revisar `.env`; son obligatorias (token 16 caracteres, contraseña 12, secreto de sesión 32, peppers 16; cada clave AES debe decodificar exactamente 32 bytes en base64).
 - Si Runtime devuelve 503 `PROJECT_UNAVAILABLE`: el ciphertext de la contraseña no se pudo descifrar (clave de secretos distinta). Reintentar el provisioning del proyecto regenera las credenciales.
 - Si Runtime devuelve 404 en una tabla existente: confirmar que está en `public`, con RLS habilitado y `GRANT` para el rol `_anon`.
 - Si el provisioning falla por permisos: el usuario administrativo necesita `CREATEDB`/`CREATEROLE` y acceso a `domibase_control`. En local es superuser; en despliegue debe reducirse a lo mínimo necesario.

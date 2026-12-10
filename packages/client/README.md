@@ -2,10 +2,10 @@
 
 SDK TypeScript propio de DomiBase para la API pública de datos (`/rest/v1`). Permite consultar y escribir filas usando la API key pública de un proyecto.
 
-> **Versión actual:** `0.1.3` (tag `latest`).  
-> **API incluida:** Fase 1 — CRUD de datos (`/rest/v1`) y auth (`/auth/v1`). Mejoras de estabilidad y corrección de errores menores.  
-> **Superficie latente (opcional):** `realtime`, `storage`, `functions`.  
-> Las rutas `auth` están siempre activas; los demás módulos requieren `DOMIBASE_ENABLE_LEGACY_MODULES=true`.
+> - **Versión actual:** `0.1.3` (tag `latest`).
+> - **API incluida:** Fase 1 — CRUD de datos (`/rest/v1`).
+> - **Superficie latente (opcional):** `auth`, `realtime`, `storage`, `functions`, conservados como código diferido en `deferred/` y **fuera de los exports públicos**.
+> - Los módulos diferidos solo se activan en el servidor con su flag; no forman parte del contrato del paquete npm.
 
 El SDK es solo un cliente HTTP: **no incluye servidor, PostgreSQL ni panel de administración**. Necesitas un backend DomiBase accesible y un proyecto provisionado.
 
@@ -23,13 +23,13 @@ El SDK es solo un cliente HTTP: **no incluye servidor, PostgreSQL ni panel de ad
 npm i @domibase/client
 ```
 
-Versión publicada: `0.1.0` (tag `latest`). Para fijar la versión exacta:
+Versión publicada: `0.1.3` (tag `latest`). Para fijar la versión exacta:
 
 ```bash
-npm i @domibase/client@0.1.0
+npm i @domibase/client@0.1.3
 ```
 
-Esta versión incluye la API Fase 1 con métodos de auth (`signUp`, `signInWithPassword`, `signOut`, `refreshSession`, `getSession`, `setSession`, `onAuthStateChange`) y CRUD de datos.
+Esta versión incluye la API Fase 1 de datos (`createClient`, `from` y query builder). No expone métodos de auth, realtime, storage ni functions.
 
 ## Inicio rápido
 
@@ -251,7 +251,7 @@ Los identificadores se validan y codifican de forma segura. El SDK **no acepta S
 | Petición desde navegador bloqueada | Falta CORS en el backend. |
 | `localhost` no responde en producción | La URL apunta a la máquina del consumidor, no al servidor. |
 | `require()` falla | El paquete es ESM; usa `import`. |
-| `npm i @domibase/client` instala una versión inesperada | Revisa `npm view @domibase/client dist-tags`; fija `@0.1.0`. |
+| `npm i @domibase/client` instala una versión inesperada | Revisa `npm view @domibase/client dist-tags`; fija `@0.1.3`. |
 
 ## Desarrollo del paquete
 
@@ -276,50 +276,11 @@ DOMIBASE_ENABLE_LEGACY_MODULES=true
 - `false` (predicado): las rutas legacy (`/storage/v1`, `/functions/v1`, `/realtime/v1`) no están mapeadas y devuelven `404`. Los métodos deferred fallarán con `NETWORK_ERROR` / `RLS_DENIED`.
 - `true`: se activan las rutas legacy y los métodos `client.storage`, `client.functions`, `client.realtime` funcionan como se documenta en sus archivos respectivos (`deferred/storage.ts`, `deferred/functions.ts`, `deferred/realtime.ts`).
 
-### Auth (Fase 1 — siempre activa)
+### Auth (no incluida en el paquete)
 
-Los métodos de auth están siempre disponibles en el SDK principal, sin necesidad de flags. Usa tu clave pública `db_public_...` para identificar el proyecto y las políticas RLS del servidor controlarán el acceso.
+El Runtime de DomiBase soporta autenticación de usuarios finales mediante `/auth/v1` y la Control API administra usuarios, roles y permisos por proyecto. **El paquete npm `@domibase/client` no expone esos métodos**: el código histórico vive en `deferred/auth.ts` y no se exporta desde `src/index.ts`.
 
-```ts
-import { createClient } from "@domibase/client";
-
-const db = createClient({
-  url: "https://api.tudominio.com",
-  projectKey: "db_public_xxx"
-});
-
-// --- Flujo de registro e inicio de sesión ---
-await db.signUp({ email: "user@example.com", password: "secure123" });
-
-const { data: session, error: signInError } = await db.signInWithPassword({
-  email: "user@example.com",
-  password: "secure123"
-});
-
-if (signInError) {
-  console.error(signInError.code, signInError.message);
-} else if (session) {
-  console.log("Sesión iniciada:", session.user?.email);
-  // A partir de aquí, las siguientes llamadas auth incluirán el token Bearer automáticamente:
-
-  // Consultas CRUD con sesión activa:
-  const { data: contactos } = await db.from("contactos").select("*");
-
-  // Cerrar sesión:
-  await db.signOut();
-}
-
-// Suscribirse a cambios de estado de auth:
-db.onAuthStateChange((event, session) => {
-  if (event === "SIGNED_IN") {
-    console.log("Usuario signed in:", session?.user?.email);
-  } else if (event === "SIGNED_OUT") {
-    console.log("Usuario signed out");
-  } else if (event === "TOKEN_REFRESHED") {
-    console.log("Token refrescado");
-  }
-});
-```
+Si tu integración necesita sesiones de usuario, hoy debes consumir `/auth/v1` directamente desde tu servidor. No esperes `signUp`, `signInWithPassword`, `signOut`, `refreshSession`, `getSession`, `setSession` ni `onAuthStateChange` en `createClient`.
 
 ## Licencia
 

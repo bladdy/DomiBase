@@ -47,7 +47,8 @@ public sealed record RuntimeReadOptions(
     IReadOnlyList<string> Filters,
     string? Order,
     int? Limit,
-    int? Offset);
+    int? Offset,
+    bool IncludeTotal = false);
 
 public sealed record RuntimeWriteOptions(
     IReadOnlyList<string>? Select,

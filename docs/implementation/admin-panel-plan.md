@@ -51,13 +51,14 @@ El error canónico `{ error: { code, message, details?, hint? } }` se traduce a 
 - `ControlClient` es el único punto que añade la cabecera administrativa; `fetch` es inyectable para tests.
 - La clave recién creada se conserva solo en estado de React; al cambiar de sección o cerrar la pestaña desaparece.
 - “Revocar clave” y “Cerrar sesión” usan un `<dialog>` nativo con foco confinado y confirmación explícita.
-- El build de producción inyecta CSP: `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'self'; object-src 'none'`. `frame-ancestors` se omite en `<meta>` porque los navegadores lo ignoran; debe emitirse como cabecera HTTP en el despliegue real. Configuración de referencia para Nginx (documental, **no aplicada** al homelab):
+- El build de producción inyecta CSP: `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'self'; object-src 'none'`. `frame-ancestors` se omite en `<meta>` porque los navegadores lo ignoran y se emite como cabecera HTTP real desde `vite dev`/`vite preview` (`frontend/admin/vite.config.ts`); verificado con `curl -sSI`. Si el proxy de producción sirve el build como estático, debe repetir el bloque:
 
   ```nginx
   add_header Content-Security-Policy "frame-ancestors 'none';" always;
+  add_header X-Frame-Options "DENY" always;
   ```
 
-  Con esta plantilla la cabecera deja de ser una intención implícita: queda especificada en el repositorio y se instalará solo cuando se autorice el despliegue.
+  Estado y verificación vigentes: `docs/implementation/master-keys-runbook.md` §9.
 - `npm audit` informa de un aviso upstream en `picomatch <= 4.0.7` (dependencia de herramientas de desarrollo Vite/Vitest) sin versión corregida publicada. No afecta al bundle de producción ni al Runtime API.
 
 ## Extensión — inspector de esquema

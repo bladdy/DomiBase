@@ -1,6 +1,8 @@
 # Auditoría técnica integral de DomiBase
 
 > **Documento histórico (2026-12-07).** Inventaría el estado del 2026-11-17. Las capacidades retiradas (Storage, Functions, Realtime, Extensiones y Auditoría global) están apagadas por defecto (`DOMIBASE_ENABLE_LEGACY_MODULES=false`); SQL, migraciones, backups y catálogo PostgreSQL siguen soportados. Ver `docs/implementation/scope-matrix.md`.
+>
+> **Actualización 2026-12-10:** los dos hallazgos de despliegue de este informe ya están resueltos en el repositorio. El panel emite `Content-Security-Policy: frame-ancestors 'none'` y el resto de cabeceras anti-framing como cabecera HTTP real desde `vite dev`/`vite preview` (`frontend/admin/vite.config.ts`, verificado contra `vite preview`), y la rotación, el respaldo y la recuperación de secretos maestros están en `docs/implementation/master-keys-runbook.md`.
 
 **Fecha:** 2026-11-17  
 **Propósito:** documentar exactamente qué está desarrollado, cómo está construido y qué capacidades ofrece actualmente, como insumo para una comparación posterior e independiente contra Supabase.  

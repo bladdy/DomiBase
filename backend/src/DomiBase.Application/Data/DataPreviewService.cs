@@ -16,7 +16,8 @@ public sealed record DataPreviewResult(
     IReadOnlyList<string> Columns,
     IReadOnlyList<IReadOnlyDictionary<string, object?>> Rows,
     int RowCount,
-    bool Truncated);
+    bool Truncated,
+    long Total);
 
 public sealed class DataPreviewService(
     IRuntimeProjectResolver resolver,
@@ -85,7 +86,8 @@ public sealed class DataPreviewService(
             input.Filters,
             string.IsNullOrWhiteSpace(input.Order) ? null : input.Order,
             limit,
-            offset);
+            offset,
+            IncludeTotal: true);
 
         RuntimeResultSet result;
         try
@@ -101,7 +103,8 @@ public sealed class DataPreviewService(
         var columns = result.Rows.Count == 0
             ? []
             : result.Rows[0].Keys.ToArray();
-        var truncated = result.Rows.Count >= limit;
+        var total = result.Total ?? result.Rows.Count;
+        var truncated = offset + result.Rows.Count < total;
 
         await repository.AddAuditAsync(
             new AuditEntry
@@ -116,6 +119,7 @@ public sealed class DataPreviewService(
                     database = resolution.Context.DatabaseName,
                     role = "anon",
                     rowCount = result.Rows.Count,
+                    total,
                     truncated,
                     limit,
                     offset,
@@ -130,7 +134,8 @@ public sealed class DataPreviewService(
             columns,
             result.Rows,
             result.Rows.Count,
-            truncated));
+            truncated,
+            total));
     }
 
     private static ControlResult<DataPreviewResult> MapResolution(RuntimeResolveStatus status) => status switch

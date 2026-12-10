@@ -1,0 +1,142 @@
+name: CI
+
+# Build, test and package-check the supported surface on every push/PR to main.
+# PostgreSQL runs as the same container the local stack uses (`domibase-postgres`)
+# because the integration suite provisions real databases and the backup tests
+# execute pg_dump/pg_restore inside that container.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
+
+jobs:
+  backend:
+    name: Backend + PostgreSQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Create test .env
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp .env.example .env
+          # Deterministic 32-byte key for the CI-only AES keyring.
+          secrets_key="MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
+          sed -i "s|^DOMIBASE_SECRETS_KEYS=.*|DOMIBASE_SECRETS_KEYS=active:${secrets_key}|" .env
+          sed -i "s|^DOMIBASE_SECRETS_KEY=.*|DOMIBASE_SECRETS_KEY=${secrets_key}|" .env
+
+      - name: Start PostgreSQL
+        run: docker compose up -d postgres
+
+      - name: Wait for PostgreSQL
+        shell: bash
+        run: |
+          set -euo pipefail
+          for _ in $(seq 1 60); do
+            status="$(docker inspect --format '{{.State.Health.Status}}' domibase-postgres 2>/dev/null || echo starting)"
+            if [ "$status" = "healthy" ]; then
+              echo "PostgreSQL is healthy."
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose logs postgres
+          exit 1
+
+      - name: Restore tools
+        run: dotnet tool restore
+
+      - name: Apply control-plane migrations
+        run: >-
+          dotnet ef database update
+          --project backend/src/DomiBase.Infrastructure
+          --startup-project backend/src/DomiBase.Api
+
+      - name: Build
+        run: dotnet build backend/DomiBase.sln --nologo -v minimal
+
+      - name: Unit tests
+        run: >-
+          dotnet test backend/tests/DomiBase.UnitTests/DomiBase.UnitTests.csproj
+          --nologo -v minimal --no-build
+
+      - name: Integration tests (supported surface)
+        run: >-
+          dotnet test backend/tests/DomiBase.IntegrationTests/DomiBase.IntegrationTests.csproj
+          --nologo -v minimal --no-build --filter "Category!=Legacy"
+
+      - name: Security tests (supported surface)
+        run: >-
+          dotnet test backend/tests/DomiBase.SecurityTests/DomiBase.SecurityTests.csproj
+          --nologo -v minimal --no-build --filter "Category!=Legacy"
+
+      - name: Stop PostgreSQL
+        if: always()
+        # The GitHub-hosted runner is ephemeral. Do not pass -v: the repository
+        # rule forbids removing volumes, and the runner is discarded anyway.
+        run: docker compose down || true
+
+  clients:
+    name: SDK, panel y ejemplo Astro
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            packages/client/package-lock.json
+            frontend/admin/package-lock.json
+            examples/astro-example/package-lock.json
+
+      - name: SDK tests
+        working-directory: packages/client
+        run: |
+          npm ci
+          npm test
+
+      - name: Panel check, tests and build
+        working-directory: frontend/admin
+        run: |
+          npm ci
+          npm run check
+          npm test
+          npm run build
+
+      - name: Astro example check and build
+        working-directory: examples/astro-example
+        env:
+          # Build-time only; the SSR pages never call the API during `astro build`.
+          DOMIBASE_PROJECT_KEY: db_public_ci_placeholder_0123456789abcdef
+        run: |
+          npm ci
+          npm run check
+          npm run build

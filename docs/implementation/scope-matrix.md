@@ -97,6 +97,14 @@ dotnet test backend/tests/DomiBase.SecurityTests --filter "Category!=Legacy"
 # Auth admin por proyecto
 dotnet test backend/tests/DomiBase.IntegrationTests --filter "FullyQualifiedName~AuthAdminEndpointsTests"
 
+# Panel: unitarios, tipos y build con cabeceras anti-framing
+npm test --prefix frontend/admin
+npm run check --prefix frontend/admin
+npm run build --prefix frontend/admin
+
+# Cabeceras reales servidas por el panel (requiere build)
+curl.exe -sSI http://127.0.0.1:5190/ | Select-String -Pattern "Content-Security-Policy|X-Frame-Options"
+
 # Superficie retirada (legacy true)
 $env:DOMIBASE_ENABLE_LEGACY_MODULES = "true"
 dotnet test backend/tests/DomiBase.IntegrationTests --filter "Category=Legacy"

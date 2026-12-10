@@ -56,6 +56,17 @@ Resultado: **14/14** en la primera pasada y **15/15** tras el reinicio.
 
 Si la clave del ejemplo queda revocada, se renueva con una nueva clave pública de `paneles-solares` desde la Control API y se actualiza `examples/astro-example/.env` (archivo local, no versionado).
 
+### Verificación del 2026-12-10
+
+Con PostgreSQL, la API (`:5080`) y el panel en Docker, se ejecutó la cadena completa sobre el código vigente:
+
+| Paso | Comando | Resultado |
+| --- | --- | --- |
+| Preparación | `node scripts/dev/phase-06-demo.mjs` | 9 comprobaciones SDK en OK: proyectos `Ready`, CRUD, aislamiento bidireccional, `domibase_control` inaccesible y claves inválida/revocada/ausente con 401 |
+| Verificación Astro | `npm run dev --prefix examples/astro-example` + `node scripts/dev/phase-06-verify-astro.mjs http://localhost:4325` | Portada SSR y cabeceras OK; INSERT/UPDATE/DELETE persistentes; diagnóstico en vivo 7/7 |
+
+El servidor de Astro escucha en `::1`; la verificación debe apuntar a `http://localhost:4325`, no a `127.0.0.1`. El `.env` del ejemplo se regenera en cada pasada y no se versiona.
+
 ## Hallazgo corregido durante la verificación
 
 Crear `anon_insert` después de `anon_select` ejecutaba `REVOKE ALL` sobre el rol funcional y eliminaba el `GRANT SELECT` de la política previa. El Table Editor permitía marcar ambos interruptores pero la lectura se rompía. Ahora los `GRANT` son aditivos y limitados a los comandos de cada política; RLS sigue siendo la comprobación definitiva. Cubierto por `BuildStatements_ComplementaryPoliciesDoNotRevokeEachOther`.

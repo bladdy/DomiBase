@@ -50,6 +50,46 @@ public class RuntimeQueryBuilderTests
     }
 
     [Fact]
+    public void BuildCount_CountsFilteredRowsWithoutPaging()
+    {
+        var table = CreateTable();
+        var injected = "' OR 1=1; DROP TABLE contactos; --";
+
+        var sql = RuntimeQueryBuilder.BuildCount(
+            table,
+            [$"estado.eq.{injected}", "deleted_at.is.null"]);
+
+        Assert.Equal(
+            "SELECT count(*) FROM \"public\".\"contactos\" " +
+            "WHERE \"estado\" = @p0::text AND \"deleted_at\" IS NULL",
+            sql.CommandText);
+        Assert.Equal(injected, sql.Parameters[0].Value);
+    }
+
+    [Fact]
+    public void BuildCount_WithoutFiltersCountsAllExposedRows()
+    {
+        var table = CreateTable();
+
+        var sql = RuntimeQueryBuilder.BuildCount(table, null);
+
+        Assert.Equal("SELECT count(*) FROM \"public\".\"contactos\"", sql.CommandText);
+        Assert.Empty(sql.Parameters);
+    }
+
+    [Fact]
+    public void BuildCount_ReturnsNotFoundWhenSelectIsNotGranted()
+    {
+        var table = CreateTable() with { CanSelect = false };
+
+        var exception = Assert.Throws<RuntimeQueryException>(() =>
+            RuntimeQueryBuilder.BuildCount(table, null));
+
+        Assert.Equal(404, exception.StatusCode);
+        Assert.Equal("TABLE_NOT_FOUND", exception.Code);
+    }
+
+    [Fact]
     public void BuildSelect_RejectsInjectionInColumnNames()
     {
         var table = CreateTable();

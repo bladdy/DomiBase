@@ -51,7 +51,8 @@ Las escrituras de registros se ejecutan mediante la Control Plane reutilizando l
 | --- | --- |
 | `cmd /c npm run dev` | Servidor de desarrollo en `127.0.0.1:5190` |
 | `cmd /c npm run check` | Comprobación de tipos (sin emitir) |
-| `cmd /c npm test` | Tests del cliente HTTP con `fetch` inyectable, mapa de esquema y layout del shell |
+| `cmd /c npm test` | Tests unitarios (Vitest): cliente HTTP con `fetch` inyectable, mapa de esquema y layout del shell |
+| `cmd /c npm run test:e2e` | Capturas E2E con Playwright (`tests/`); requiere el panel en `127.0.0.1:5190` |
 | `cmd /c npm run build` | Typecheck + build de producción con CSP |
 | `cmd /c npm run preview` | Sirve el build con el mismo proxy `/api` y `/admin` |
 
@@ -61,7 +62,7 @@ Las escrituras de registros se ejecutan mediante la Control Plane reutilizando l
 - Nunca se escribe en `localStorage`, URLs, logs ni código fuente. Cerrar la pestaña la elimina.
 - La clave recién emitida vive solo en memoria de React; no se persiste.
 - Las acciones destructivas usan un `<dialog>` nativo con confirmación y foco confinado; el borrado de proyecto exige escribir el slug exacto.
-- El build inyecta una CSP estricta en `index.html`. `frame-ancestors` debe añadirse como cabecera HTTP en el despliegue real.
+- El build inyecta una CSP estricta en `index.html`. `frame-ancestors` viaja como cabecera HTTP real desde `vite dev` y `vite preview` (el comando del contenedor), junto con `X-Frame-Options`, `X-Content-Type-Options` y `Referrer-Policy`. Si el proxy de producción sirve el panel como estático, debe repetir esas cabeceras: ver `docs/implementation/master-keys-runbook.md` §9.
 
 ## Estructura
 

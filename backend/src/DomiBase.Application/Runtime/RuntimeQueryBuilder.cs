@@ -65,6 +65,28 @@ public static partial class RuntimeQueryBuilder
         return new RuntimeSql(sql.ToString(), parameters, columns);
     }
 
+    /// <summary>
+    /// Exact row count for the same filters, role and RLS context as <see cref="BuildSelect"/>.
+    /// It ignores limit/offset/order so the caller can report the real total of a paged read.
+    /// </summary>
+    public static RuntimeSql BuildCount(RuntimeTableMetadata table, IReadOnlyList<string>? filters)
+    {
+        EnsureExposed(table.CanSelect, table.Name);
+
+        var parameters = new List<RuntimeParameter>();
+        var conditions = BuildWhere(table, filters, parameters);
+
+        var sql = new StringBuilder("SELECT count(*) FROM ");
+        sql.Append(TableReference(table.Name));
+
+        if (conditions.Count > 0)
+        {
+            sql.Append(" WHERE ").Append(string.Join(" AND ", conditions));
+        }
+
+        return new RuntimeSql(sql.ToString(), parameters, ["count"]);
+    }
+
     public static RuntimeSql BuildInsert(
         RuntimeTableMetadata table,
         IReadOnlyDictionary<string, string?> values,

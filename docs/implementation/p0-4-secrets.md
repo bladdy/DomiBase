@@ -67,6 +67,11 @@ Casos nuevos relevantes: cifrado `v2` con ID de clave activo, descifrado con cla
 
 ## 7. Procedimiento de rotación (operativo)
 
+> **Runbook canónico:** `docs/implementation/master-keys-runbook.md`. Esta sección resume
+> el procedimiento original; el runbook añade generación de valores, verificación con
+> claves reales, cobertura de IDs AES, recuperación ante pérdida y la decisión de respaldo
+> (bóveda KeePassXC + copia offline, 2026-12-10).
+
 1. Generar un pepper nuevo y una clave AES-256 nueva fuera del repositorio.
 2. Anteponerlos en las variables de entorno del host:
    - `DOMIBASE_API_KEY_PEPPERS=<pepper-nuevo>,<pepper-actual>,...`
@@ -75,7 +80,7 @@ Casos nuevos relevantes: cifrado `v2` con ID de clave activo, descifrado con cla
 4. Reiniciar la API y verificar: clave antigua sigue resolviendo, clave nueva se emite con el pepper activo, proyecto existente sigue arrancando (su contraseña `v1` se descifra con la clave legacy).
 5. Cuando ya no queden valores antiguos, retirar las entradas correspondientes del keyring y, solo entonces, eliminar las variables históricas.
 
-**Backup:** las claves y peppers son secretos de despliegue y no se guardan en la base ni en Git. Deben respaldarse en el gestor de secretos del homelab antes de cualquier rotación; perder el keyring antiguo hace irrecuperables las credenciales cifradas con esas claves.
+**Backup:** las claves y peppers son secretos de despliegue y no se guardan en la base ni en Git. Deben respaldarse según el runbook antes de cualquier rotación; perder el keyring antiguo deja ilegibles las credenciales cifradas con esas claves.
 
 ## 8. Resultados
 

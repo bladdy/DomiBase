@@ -8,13 +8,13 @@ Paquete provisional: `@domibase/client`. Implementación propia en `packages/cli
 npm i @domibase/client
 ```
 
-Versión publicada: `0.1.0` (tag `latest`). Para fijar la versión exacta, usa `npm i @domibase/client@0.1.0`.
+Versión publicada: `0.1.3` (tag `latest`). Para fijar la versión exacta, usa `npm i @domibase/client@0.1.3`.
 
 El paquete es ESM (`Node >= 20`): usar `import`, no `require`. Necesita un backend DomiBase accesible, una clave `db_public_...` de un proyecto `Ready` y RLS/GRANT configurados en servidor. Las APIs de Auth, Realtime, Storage y Functions **no están incluidas** en este paquete.
 
 Para ejemplos completos de uso, instalación y resolución de problemas, ver el `README.md` del paquete.
 
-> **Alcance soportado (Fase 1):** inicialización, query builder de datos y errores. Los módulos de Auth, Realtime, Storage y Functions existen como código diferido en el repositorio (`packages/client/deferred`), **no están incluidos en el paquete npm `0.1.0`**, no están en los exports públicos y no deben usarse en nuevas integraciones.
+> **Alcance soportado (Fase 1):** inicialización, query builder de datos y errores. Los módulos de Auth, Realtime, Storage y Functions existen como código diferido en el repositorio (`packages/client/deferred`), **no están incluidos en el paquete npm `0.1.3`**, no están en los exports públicos y no deben usarse en nuevas integraciones.
 
 ## Inicialización
 

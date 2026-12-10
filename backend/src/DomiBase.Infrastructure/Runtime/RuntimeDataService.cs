@@ -34,10 +34,21 @@ public sealed class RuntimeDataService(
             table,
             user,
             null,
-            (connection, transaction, metadata) =>
+            async (connection, transaction, metadata) =>
             {
                 var sql = RuntimeQueryBuilder.BuildSelect(metadata, readOptions);
-                return ExecuteSqlAsync(connection, transaction, sql, cancellationToken);
+                var result = await ExecuteSqlAsync(connection, transaction, sql, cancellationToken);
+
+                if (!readOptions.IncludeTotal)
+                {
+                    return result;
+                }
+
+                // Count in the same transaction so the total reflects the same role, claims
+                // and RLS policies as the page itself. Never pages without an exact total.
+                var countSql = RuntimeQueryBuilder.BuildCount(metadata, readOptions.Filters);
+                var total = await ExecuteCountAsync(connection, transaction, countSql, cancellationToken);
+                return result with { Total = total };
             },
             cancellationToken);
 
@@ -364,6 +375,29 @@ public sealed class RuntimeDataService(
         }
 
         return new RuntimeResultSet(rows, rows.Count);
+    }
+
+    private async Task<long> ExecuteCountAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        RuntimeSql sql,
+        CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand(sql.CommandText, connection, transaction)
+        {
+            CommandTimeout = options.CommandTimeoutSeconds
+        };
+
+        foreach (var parameter in sql.Parameters)
+        {
+            command.Parameters.Add(new NpgsqlParameter(parameter.Name, NpgsqlDbType.Text)
+            {
+                Value = parameter.Value ?? (object)DBNull.Value
+            });
+        }
+
+        var scalar = await command.ExecuteScalarAsync(cancellationToken);
+        return scalar is null or DBNull ? 0 : Convert.ToInt64(scalar, CultureInfo.InvariantCulture);
     }
 
     private RuntimeQueryException Translate(

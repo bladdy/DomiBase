@@ -1,6 +1,6 @@
 # DomiBase · ejemplo Astro
 
-Ejemplo SSR real que consume la API Runtime de DomiBase con `@domibase/client@0.1.0` instalado
+Ejemplo SSR real que consume la API Runtime de DomiBase con `@domibase/client@0.1.3` instalado
 desde npm. Inserta, lista, actualiza y elimina contactos en PostgreSQL mediante la clave pública
 del proyecto. La página `/diagnostico` comprueba en vivo el aislamiento entre proyectos y el rechazo
 de claves inválidas, revocadas y ausentes.

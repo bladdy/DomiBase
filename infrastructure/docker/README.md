@@ -27,15 +27,23 @@ Ningún secreto se incluye en la imagen. El contenedor debe recibir, como variab
 |---|---|---|
 | `CONTROL_DB_CONNECTION_STRING` | Sí | Solo metadatos de `domibase_control`. |
 | `PROVISIONING_DB_CONNECTION_STRING` | Sí | Solo provisioning; credencial administrativa restringida. |
-| `DOMIBASE_ADMIN_TOKEN` | Sí | Mínimo 16 caracteres; autenticación del Control Plane. |
-| `DOMIBASE_API_KEY_PEPPER` | Sí | Mínimo 16 caracteres; cambiarlo invalida los hashes existentes. |
-| `DOMIBASE_SECRETS_KEY` | Sí | Base64 de exactamente 32 bytes (AES-256-GCM). |
+| `DOMIBASE_ADMIN_TOKEN` | Sí | Mínimo 16 caracteres; servicios y tests, no el panel. |
+| `DOMIBASE_ADMIN_USERNAME` / `DOMIBASE_ADMIN_PASSWORD` | Sí | Login del propietario; contraseña mínimo 12 caracteres. |
+| `DOMIBASE_ADMIN_SESSION_SECRET` | Sí | Mínimo 32 caracteres; firma las sesiones `dbsess_`. |
+| `DOMIBASE_API_KEY_PEPPERS` | Una de las dos | Keyring; el primero firma las claves nuevas. |
+| `DOMIBASE_API_KEY_PEPPER` | Una de las dos | Pepper histórico retirado; solo verifica claves antiguas. |
+| `DOMIBASE_SECRETS_KEYS` | Una de las dos | Keyring AES-256 (`id:base64`); el primero cifra. |
+| `DOMIBASE_SECRETS_KEY` | Una de las dos | Clave AES histórica para valores `v1`. |
 | `RUNTIME_DB_HOST` / `RUNTIME_DB_PORT` | No | Host/puerto de PostgreSQL en la red de despliegue. |
 | `RUNTIME_DB_SSL_MODE` | No | Endurecer en despliegue (no `Prefer`). |
 | `RUNTIME_RATE_LIMIT_PERMITS`, `RUNTIME_RATE_LIMIT_WINDOW_SECONDS` | No | Límites del Runtime. |
 | `DOMIBASE_CORS_ORIGINS` | No | Orígenes separados por comas; CORS no es autorización. |
-| `DOMIBASE_ENABLE_LEGACY_MODULES` | No | `false` por defecto: Auth, Storage, Functions, Realtime, SQL, migraciones, extensiones, backups y auditoría no se mapean. Ver `docs/implementation/scope-matrix.md`. |
+| `DOMIBASE_ENABLE_AUTH` | No | `true` por defecto: `/auth/v1` y admin Auth por proyecto. |
+| `DOMIBASE_ENABLE_LEGACY_MODULES` | No | `false` por defecto: Storage, Functions, Realtime, Extensiones y Auditoría global no se mapean. Ver `docs/implementation/scope-matrix.md`. |
 | `ASPNETCORE_URLS` | No | Ya definida como `http://+:8080`. |
+
+Generación, rotación con solapamiento, respaldo y recuperación de los secretos maestros:
+`docs/implementation/master-keys-runbook.md`.
 
 La API carga `.env` **solo en desarrollo**; en el contenedor se deben usar variables de entorno reales, no un archivo `.env` montado con secretos. En el stack local, Compose usa `env_file: .env` y sobrescribe las cadenas de conexión y `RUNTIME_DB_HOST` para apuntar a `postgres:5432` dentro de `domibase_net`.
 
@@ -61,6 +69,7 @@ Las imágenes base están fijadas por digest; antes de una actualización delibe
 
 - Inventario del homelab (contenedores, redes, puertos, volúmenes) antes de desplegar.
 - Reducir la credencial de provisioning a `CREATEDB`/`CREATEROLE` + acceso a `domibase_control` (en local es superuser).
-- Gestión y backup de `DOMIBASE_SECRETS_KEY` y `DOMIBASE_API_KEY_PEPPER`; su rotación no está implementada.
+- Gestionar y respaldar los keyrings (`DOMIBASE_API_KEY_PEPPERS`, `DOMIBASE_SECRETS_KEYS`): la rotación está implementada; el procedimiento operativo y la ubicación del respaldo están en `docs/implementation/master-keys-runbook.md`.
 - Configurar `RUNTIME_DB_SSL_MODE` y TLS en el proxy externo.
+- Añadir las cabeceras anti-framing del panel en el proxy si sirve el build como estático (runbook §9).
 - Límites de memoria/CPU solo después de medir.

@@ -12,6 +12,16 @@ const productionCsp = [
   "object-src 'none'"
 ].join("; ");
 
+// `frame-ancestors` is ignored inside a <meta> tag, so it must travel as a real HTTP
+// header. `vite preview` is what the container runs, and `vite dev` gets the same
+// treatment so clickjacking is blocked in every environment the repo serves.
+const securityHeaders = {
+  "Content-Security-Policy": "frame-ancestors 'none'",
+  "X-Frame-Options": "DENY",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "no-referrer"
+} as const;
+
 function contentSecurityPolicy(): Plugin {
   return {
     name: "domibase-admin-csp",
@@ -35,6 +45,7 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react(), contentSecurityPolicy()],
     server: {
+      headers: securityHeaders,
       proxy: {
         // Owner login is /admin/v1/login, outside /api; keep it on the panel origin too.
         "/api": {
@@ -48,6 +59,7 @@ export default defineConfig(({ mode }) => {
       }
     },
     preview: {
+      headers: securityHeaders,
       proxy: {
         "/api": {
           target: controlApiTarget,

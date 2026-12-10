@@ -46,7 +46,8 @@ public static class DataPreviewControlEndpoints
                         preview.Columns,
                         preview.Rows,
                         preview.RowCount,
-                        preview.Truncated)));
+                        preview.Truncated,
+                        preview.Total)));
                 })
             .WithName("ControlPreviewTableRows");
 
@@ -108,5 +109,6 @@ public static class DataPreviewControlEndpoints
         IReadOnlyList<string> Columns,
         IReadOnlyList<IReadOnlyDictionary<string, object?>> Rows,
         int RowCount,
-        bool Truncated);
+        bool Truncated,
+        long Total);
 }

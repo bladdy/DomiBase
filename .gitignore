@@ -73,7 +73,7 @@ appsettings.Development.local.json
 docker-data/
 **/postgres-data/
 **/pgdata/
-**/backups/
+/backups/
 *.dump
 *.dump.tmp
 

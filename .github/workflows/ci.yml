@@ -69,6 +69,9 @@ jobs:
       - name: Restore tools
         run: dotnet tool restore
 
+      - name: Restore packages
+        run: dotnet restore backend/DomiBase.sln
+
       - name: Apply control-plane migrations
         run: >-
           dotnet ef database update

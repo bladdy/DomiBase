@@ -26,8 +26,13 @@ public class SecretKeyringRotationTests(DomiBaseWebApplicationFactory factory)
         var newAesKey = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
 
         // Build the original host before overriding process-wide environment variables so
-        // its singleton generator keeps the pre-rotation pepper.
-        var originalGenerator = factory.Services.GetRequiredService<IApiKeyGenerator>();
+        // its singleton generator keeps the pre-rotation pepper. The pre-rotation AES key
+        // is registered under the known id `active` so the rotated host can retire it,
+        // regardless of how the repository .env shapes its own keyring.
+        using var originalFactory = new ActiveKeyringWebApplicationFactory(
+            factory.ApiKeyPepper,
+            factory.SecretsKey);
+        var originalGenerator = originalFactory.Services.GetRequiredService<IApiKeyGenerator>();
 
         using var rotatedFactory = new KeyringWebApplicationFactory(
             factory.ApiKeyPepper,
@@ -37,7 +42,7 @@ public class SecretKeyringRotationTests(DomiBaseWebApplicationFactory factory)
 
         try
         {
-            using var originalAdmin = factory.CreateAdminClient();
+            using var originalAdmin = originalFactory.CreateAdminClient();
             var created = await originalAdmin.PostAsJsonAsync(
                 "/api/v1/projects",
                 new { slug, name = "Keyring rotation test" });
@@ -53,8 +58,9 @@ public class SecretKeyringRotationTests(DomiBaseWebApplicationFactory factory)
             var legacyKey = keyJson.RootElement.GetProperty("key").GetString()!;
             var legacyKeyId = keyJson.RootElement.GetProperty("id").GetGuid();
 
-            // The legacy key still resolves after the host restarts with a rotated pepper
-            // and a rotated AES key: the old v1 ciphertext is decrypted with the legacy key.
+            // The key issued before rotation still resolves after the host restarts with a
+            // rotated pepper and AES keyring: the old ciphertext is decrypted with the
+            // retired `active` key while verification falls back to the legacy pepper.
             using var rotatedClient = RuntimeClient(rotatedFactory, legacyKey);
             Assert.False((await rotatedClient.GetAsync("/rest/v1/contactos")).StatusCode ==
                          HttpStatusCode.Unauthorized);
@@ -106,6 +112,18 @@ public class SecretKeyringRotationTests(DomiBaseWebApplicationFactory factory)
         return (string)(await command.ExecuteScalarAsync())!;
     }
 
+    public sealed class ActiveKeyringWebApplicationFactory(
+        string pepper,
+        string aesKey) : DomiBaseWebApplicationFactory(
+            new Dictionary<string, string?>
+            {
+                ["DOMIBASE_API_KEY_PEPPER"] = pepper,
+                ["DOMIBASE_SECRETS_KEYS"] = $"active:{aesKey}",
+                ["DOMIBASE_SECRETS_KEY"] = aesKey
+            })
+    {
+    }
+
     public sealed class KeyringWebApplicationFactory(
         string legacyPepper,
         string legacyAesKey,
@@ -114,7 +132,7 @@ public class SecretKeyringRotationTests(DomiBaseWebApplicationFactory factory)
             new Dictionary<string, string?>
             {
                 ["DOMIBASE_API_KEY_PEPPERS"] = $"{newPepper},{legacyPepper}",
-                ["DOMIBASE_SECRETS_KEYS"] = $"rotated:{newAesKey},legacy:{legacyAesKey}"
+                ["DOMIBASE_SECRETS_KEYS"] = $"rotated:{newAesKey},active:{legacyAesKey}"
             })
     {
     }

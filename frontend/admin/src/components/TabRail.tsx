@@ -1,6 +1,13 @@
 import type { ReactNode } from "react";
 
-export type SectionId = "projects" | "overview" | "tables" | "sql" | "database" | "connection";
+export type SectionId =
+  | "projects"
+  | "overview"
+  | "tables"
+  | "auth"
+  | "sql"
+  | "database"
+  | "connection";
 export type ProjectSectionId = Exclude<SectionId, "projects">;
 
 export interface TabItem {

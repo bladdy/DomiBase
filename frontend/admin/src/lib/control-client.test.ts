@@ -875,3 +875,294 @@ describe("ControlClient", () => {
     expect(JSON.stringify(client)).not.toContain("secret");
   });
 });
+
+describe("ControlClient authentication administration", () => {
+  const authUser = {
+    id: "66666666-6666-7666-8666-666666666666",
+    email: "ana@example.test",
+    displayName: "Ana",
+    phone: null,
+    providers: ["email"],
+    roleIds: ["77777777-7777-7777-8777-777777777777"],
+    roleNames: ["admin"],
+    emailVerifiedAt: "2026-12-01T10:00:00Z",
+    lastSignInAt: null,
+    bannedUntil: null,
+    disabledAt: null,
+    createdAt: "2026-12-01T09:00:00Z"
+  };
+  const userPage = { items: [authUser], page: 1, pageSize: 25, total: 1 };
+  const role = {
+    id: "77777777-7777-7777-8777-777777777777",
+    name: "admin",
+    description: "Administradores",
+    createdAt: "2026-12-01T09:00:00Z",
+    userCount: 1,
+    permissionCount: 2
+  };
+  const permission = {
+    id: "88888888-8888-7888-8888-888888888888",
+    name: "contactos.read",
+    resource: "contactos",
+    action: "read",
+    description: null,
+    createdAt: "2026-12-01T09:00:00Z"
+  };
+  const session = {
+    id: "99999999-9999-7999-8999-999999999999",
+    userId: authUser.id,
+    userEmail: authUser.email,
+    createdAt: "2026-12-01T10:00:00Z",
+    lastUsedAt: null,
+    expiresAt: "2026-12-08T10:00:00Z",
+    consumedAt: null,
+    revokedAt: null,
+    userAgent: "vitest",
+    ip: "127.0.0.1"
+  };
+  const settings = {
+    allowSignups: true,
+    requireEmailConfirmation: false,
+    passwordMinLength: 8,
+    accessTokenLifetimeMinutes: 15,
+    refreshTokenLifetimeDays: 7,
+    siteUrl: "https://app.example.test",
+    redirectUrls: ["https://app.example.test/auth/callback"],
+    updatedAt: "2026-12-01T09:00:00Z"
+  };
+
+  function clientFor(response: Response): { client: ControlClient; spy: ReturnType<typeof vi.fn> } {
+    const { fetchImpl, spy } = fetchSpy(response);
+    return { client: new ControlClient({ token: "token", fetch: fetchImpl }), spy };
+  }
+
+  it("lists users with allowlisted query parameters only", async () => {
+    const { client, spy } = clientFor(jsonResponse(userPage));
+    const controller = new AbortController();
+
+    await expect(
+      client.listAuthUsers(
+        project.id,
+        { search: " ana@example.test ", status: "active", page: 2, pageSize: 10 },
+        controller.signal
+      )
+    ).resolves.toEqual(userPage);
+
+    const url = new URL(spy.mock.calls[0]?.[0] as string, "http://localhost");
+    expect(url.pathname).toBe(`/api/v1/projects/${project.id}/auth/users`);
+    expect(url.searchParams.get("search")).toBe("ana@example.test");
+    expect(url.searchParams.get("status")).toBe("active");
+    expect(url.searchParams.get("page")).toBe("2");
+    expect(url.searchParams.get("pageSize")).toBe("10");
+    expect(spy.mock.calls[0]?.[1]?.signal).toBe(controller.signal);
+  });
+
+  it("creates a user with a JSON body and without a status field", async () => {
+    const { client, spy } = clientFor(jsonResponse(authUser, 201));
+
+    await expect(
+      client.createAuthUser(project.id, {
+        email: "ana@example.test",
+        password: "Sup3r-Secret",
+        displayName: "Ana",
+        emailConfirmed: true,
+        roleIds: [role.id]
+      })
+    ).resolves.toEqual(authUser);
+
+    expect(spy.mock.calls[0]?.[0]).toBe(`/api/v1/projects/${project.id}/auth/users`);
+    expect(spy.mock.calls[0]?.[1]?.method).toBe("POST");
+    expect(spy.mock.calls[0]?.[1]?.body).toBe(
+      JSON.stringify({
+        email: "ana@example.test",
+        password: "Sup3r-Secret",
+        displayName: "Ana",
+        emailConfirmed: true,
+        roleIds: [role.id]
+      })
+    );
+  });
+
+  it("patches a user, sets password and replaces roles on scoped subroutes", async () => {
+    const patch = clientFor(jsonResponse(authUser));
+    await patch.client.updateAuthUser(project.id, authUser.id, {
+      displayName: "Ana M.",
+      emailConfirmed: false,
+      disabled: true
+    });
+    expect(patch.spy.mock.calls[0]?.[0]).toBe(
+      `/api/v1/projects/${project.id}/auth/users/${authUser.id}`
+    );
+    expect(patch.spy.mock.calls[0]?.[1]?.method).toBe("PATCH");
+    expect(patch.spy.mock.calls[0]?.[1]?.body).toBe(
+      JSON.stringify({ displayName: "Ana M.", emailConfirmed: false, disabled: true })
+    );
+
+    const password = clientFor(new Response(null, { status: 204 }));
+    await expect(
+      password.client.setAuthUserPassword(project.id, authUser.id, "N3w-Secret")
+    ).resolves.toBeUndefined();
+    expect(password.spy.mock.calls[0]?.[0]).toBe(
+      `/api/v1/projects/${project.id}/auth/users/${authUser.id}/password`
+    );
+    expect(password.spy.mock.calls[0]?.[1]?.method).toBe("PUT");
+    expect(password.spy.mock.calls[0]?.[1]?.body).toBe(JSON.stringify({ password: "N3w-Secret" }));
+
+    const roles = clientFor(new Response(null, { status: 204 }));
+    await roles.client.setAuthUserRoles(project.id, authUser.id, [role.id]);
+    expect(roles.spy.mock.calls[0]?.[0]).toBe(
+      `/api/v1/projects/${project.id}/auth/users/${authUser.id}/roles`
+    );
+    expect(roles.spy.mock.calls[0]?.[1]?.method).toBe("PUT");
+    expect(roles.spy.mock.calls[0]?.[1]?.body).toBe(JSON.stringify({ roleIds: [role.id] }));
+  });
+
+  it("unwraps the revoked session count when the user sessions are cleared", async () => {
+    const { client, spy } = clientFor(jsonResponse({ revoked: 3 }));
+
+    await expect(client.revokeAuthUserSessions(project.id, authUser.id)).resolves.toBe(3);
+    expect(spy.mock.calls[0]?.[0]).toBe(
+      `/api/v1/projects/${project.id}/auth/users/${authUser.id}/sessions`
+    );
+    expect(spy.mock.calls[0]?.[1]?.method).toBe("DELETE");
+  });
+
+  it("lists and revokes sessions on the project-scoped routes", async () => {
+    const page = { items: [session], page: 1, pageSize: 25, total: 1 };
+    const list = clientFor(jsonResponse(page));
+    await expect(
+      list.client.listAuthSessions(project.id, { userId: authUser.id, page: 3 })
+    ).resolves.toEqual(page);
+    const url = new URL(list.spy.mock.calls[0]?.[0] as string, "http://localhost");
+    expect(url.pathname).toBe(`/api/v1/projects/${project.id}/auth/sessions`);
+    expect(url.searchParams.get("userId")).toBe(authUser.id);
+    expect(url.searchParams.get("page")).toBe("3");
+
+    const revoke = clientFor(new Response(null, { status: 204 }));
+    await expect(revoke.client.revokeAuthSession(project.id, session.id)).resolves.toBeUndefined();
+    expect(revoke.spy.mock.calls[0]?.[0]).toBe(
+      `/api/v1/projects/${project.id}/auth/sessions/${session.id}`
+    );
+    expect(revoke.spy.mock.calls[0]?.[1]?.method).toBe("DELETE");
+  });
+
+  it("manages roles and unwraps permission id lists", async () => {
+    const list = clientFor(jsonResponse([role]));
+    await expect(list.client.listAuthRoles(project.id)).resolves.toEqual([role]);
+
+    const create = clientFor(jsonResponse(role, 201));
+    await create.client.createAuthRole(project.id, { name: "admin", description: "Administradores" });
+    expect(create.spy.mock.calls[0]?.[1]?.method).toBe("POST");
+    expect(create.spy.mock.calls[0]?.[1]?.body).toBe(
+      JSON.stringify({ name: "admin", description: "Administradores" })
+    );
+
+    const update = clientFor(jsonResponse(role));
+    await update.client.updateAuthRole(project.id, role.id, { name: "admin" });
+    expect(update.spy.mock.calls[0]?.[0]).toBe(
+      `/api/v1/projects/${project.id}/auth/roles/${role.id}`
+    );
+    expect(update.spy.mock.calls[0]?.[1]?.method).toBe("PATCH");
+
+    const remove = clientFor(new Response(null, { status: 204 }));
+    await expect(remove.client.deleteAuthRole(project.id, role.id)).resolves.toBeUndefined();
+
+    const rolePermissions = clientFor(jsonResponse({ permissionIds: [permission.id] }));
+    await expect(
+      rolePermissions.client.listAuthRolePermissions(project.id, role.id)
+    ).resolves.toEqual([permission.id]);
+
+    const setPermissions = clientFor(new Response(null, { status: 204 }));
+    await setPermissions.client.setAuthRolePermissions(project.id, role.id, [permission.id]);
+    expect(setPermissions.spy.mock.calls[0]?.[0]).toBe(
+      `/api/v1/projects/${project.id}/auth/roles/${role.id}/permissions`
+    );
+    expect(setPermissions.spy.mock.calls[0]?.[1]?.method).toBe("PUT");
+    expect(setPermissions.spy.mock.calls[0]?.[1]?.body).toBe(
+      JSON.stringify({ permissionIds: [permission.id] })
+    );
+  });
+
+  it("manages permissions on the project-scoped routes", async () => {
+    const list = clientFor(jsonResponse([permission]));
+    await expect(list.client.listAuthPermissions(project.id)).resolves.toEqual([permission]);
+
+    const create = clientFor(jsonResponse(permission, 201));
+    await create.client.createAuthPermission(project.id, {
+      name: "contactos.read",
+      resource: "contactos",
+      action: "read"
+    });
+    expect(create.spy.mock.calls[0]?.[1]?.body).toBe(
+      JSON.stringify({ name: "contactos.read", resource: "contactos", action: "read" })
+    );
+
+    const remove = clientFor(new Response(null, { status: 204 }));
+    await expect(
+      remove.client.deleteAuthPermission(project.id, permission.id)
+    ).resolves.toBeUndefined();
+    expect(remove.spy.mock.calls[0]?.[0]).toBe(
+      `/api/v1/projects/${project.id}/auth/permissions/${permission.id}`
+    );
+    expect(remove.spy.mock.calls[0]?.[1]?.method).toBe("DELETE");
+  });
+
+  it("reads and patches auth settings", async () => {
+    const read = clientFor(jsonResponse(settings));
+    await expect(read.client.getAuthSettings(project.id)).resolves.toEqual(settings);
+    expect(read.spy.mock.calls[0]?.[0]).toBe(`/api/v1/projects/${project.id}/auth/settings`);
+
+    const patch = clientFor(jsonResponse(settings));
+    await patch.client.updateAuthSettings(project.id, {
+      allowSignups: false,
+      siteUrl: "https://app.example.test"
+    });
+    expect(patch.spy.mock.calls[0]?.[1]?.method).toBe("PATCH");
+    expect(patch.spy.mock.calls[0]?.[1]?.body).toBe(
+      JSON.stringify({ allowSignups: false, siteUrl: "https://app.example.test" })
+    );
+  });
+
+  it("lists audit events with allowlisted filters", async () => {
+    const auditPage = {
+      items: [
+        {
+          id: "aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa",
+          userId: authUser.id,
+          userEmail: authUser.email,
+          action: "admin.user_created",
+          details: null,
+          createdAt: "2026-12-01T09:00:00Z"
+        }
+      ],
+      page: 1,
+      pageSize: 25,
+      total: 1
+    };
+    const { client, spy } = clientFor(jsonResponse(auditPage));
+
+    await expect(
+      client.listAuthAudit(project.id, { action: " admin.user_created ", page: 2, pageSize: 10 })
+    ).resolves.toEqual(auditPage);
+
+    const url = new URL(spy.mock.calls[0]?.[0] as string, "http://localhost");
+    expect(url.pathname).toBe(`/api/v1/projects/${project.id}/auth/audit`);
+    expect(url.searchParams.get("action")).toBe("admin.user_created");
+    expect(url.searchParams.get("page")).toBe("2");
+    expect(url.searchParams.get("pageSize")).toBe("10");
+  });
+
+  it("maps auth admin errors to the canonical envelope", async () => {
+    const { fetchImpl } = fetchSpy(
+      jsonResponse(
+        { error: { code: "CONFLICT", message: "Ya existe un usuario con ese email." } },
+        409
+      )
+    );
+    const client = new ControlClient({ token: "token", fetch: fetchImpl });
+
+    await expect(
+      client.createAuthUser(project.id, { email: "ana@example.test", password: "Sup3r-Secret" })
+    ).rejects.toMatchObject({ code: "CONFLICT", status: 409 });
+  });
+});

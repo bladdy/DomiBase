@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AuthSection } from "./components/AuthSection";
 import { BrandMark } from "./components/BrandMark";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { ConnectionSection } from "./components/ConnectionSection";
@@ -23,6 +24,7 @@ const sectionTitles: Record<SectionId, string> = {
   projects: "Proyectos",
   overview: "Resumen",
   tables: "Table Editor",
+  auth: "Autenticación",
   sql: "SQL",
   database: "Base de datos",
   connection: "Conexión"
@@ -31,6 +33,7 @@ const sectionTitles: Record<SectionId, string> = {
 const projectTabs: readonly TabItem[] = [
   { id: "overview", label: "Resumen", count: 0 },
   { id: "tables", label: "Table Editor", count: 0 },
+  { id: "auth", label: "Autenticación", count: 0 },
   { id: "sql", label: "SQL", count: 0 },
   { id: "database", label: "Base de datos", count: 0 },
   { id: "connection", label: "Conexión", count: 0 }
@@ -368,6 +371,12 @@ export default function App() {
                     tablesError={errors.tables}
                     onTablesChanged={() => void handleChanged()}
                   />
+                </div>
+              </div>
+
+              <div role="tabpanel" id="panel-auth" aria-labelledby="tab-auth" hidden={section !== "auth"}>
+                <div className={`leaf${section === "auth" ? " leaf--enter" : ""}`}>
+                  <AuthSection key={selectedProjectId ?? "none"} client={client} project={selectedProject} />
                 </div>
               </div>
 

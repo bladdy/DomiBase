@@ -25,9 +25,9 @@ Vite proxya `/api` y `/admin` hacia ese destino (el login del propietario vive e
 ## Navegación
 
 - **Proyectos** (global): crear proyecto, abrirlo, editar su cupo y eliminarlo con confirmación por slug.
-- Dentro de un proyecto: **Resumen**, **Table Editor**, **Conexión** y **Volver a proyectos**.
+- Dentro de un proyecto: **Resumen**, **Table Editor**, **Autenticación**, **SQL**, **Base de datos**, **Conexión** y **Volver a proyectos**.
 
-No hay pestañas de Auth, Storage, Realtime, Functions, SQL, Migraciones, Extensiones, Backups ni Auditoría: están apagadas por defecto en el host (`DOMIBASE_ENABLE_LEGACY_MODULES=false`) y sus rutas responden 404.
+Storage, Realtime, Functions, Extensiones y Auditoría global no tienen pestaña: están apagadas por defecto en el host (`DOMIBASE_ENABLE_LEGACY_MODULES=false`) y sus rutas responden 404. Auth tiene su propio flag `DOMIBASE_ENABLE_AUTH` (por defecto `true`). SQL, migraciones, backups y catálogo PostgreSQL están soportados.
 
 ## Qué se puede hacer
 
@@ -39,6 +39,9 @@ No hay pestañas de Auth, Storage, Realtime, Functions, SQL, Migraciones, Extens
   - activar solo las políticas RLS necesarias (`SELECT` y/o `INSERT` para `anon`);
   - explorar registros con filtros, orden, límite y paginación, e insertar/actualizar/eliminar filas con filtros acotados.
 - **Conexión:** URL de la API, clave pública (el valor completo se muestra una sola vez al crearla; el botón crea una clave nueva, no rota la existente), base y roles no secretos, configuración JSON y ejemplo del SDK.
+- **Autenticación:** usuarios finales del proyecto (crear, editar, contraseña, roles, deshabilitar, eliminar), sesiones, roles, permisos, configuración y auditoría. Nunca expone el esquema `auth` por `/rest/v1`.
+- **SQL:** consola administrativa de una sentencia con límite de filas y timeout.
+- **Base de datos:** catálogo PostgreSQL (tablas, funciones, triggers, índices, políticas), migraciones versionadas y backups.
 
 Las escrituras de registros se ejecutan mediante la Control Plane reutilizando la ruta Runtime con el rol `anon`, RLS y GRANT reales. El panel nunca envía SQL, nombre de base, rol PostgreSQL ni la clave pública al servidor para consultar datos.
 

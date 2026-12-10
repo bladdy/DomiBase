@@ -1880,3 +1880,80 @@ textarea:focus-visible {
   .section-head { flex-direction: column; align-items: flex-start; }
   .data-table { min-inline-size: 36rem; }
 }
+
+/* --- Auth administration --------------------------------------------------- */
+
+.subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0.55rem 1.25rem 0;
+  border-block-end: 1px solid var(--border);
+}
+
+.subtabs__button {
+  min-block-size: 2rem;
+  padding: 0.35rem 0.65rem;
+  border: 0;
+  border-block-end: 2px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.subtabs__button:hover {
+  color: var(--text);
+}
+
+.subtabs__button--active {
+  border-block-end-color: var(--accent);
+  color: var(--text);
+}
+
+.auth-detail {
+  margin-block: 0 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-subtle);
+}
+
+.auth-detail .leaf__toolbar {
+  padding: 0.75rem 1rem;
+}
+
+.auth-detail__form {
+  margin: 0;
+  padding: 0.9rem 1rem 1rem;
+  border: 0;
+  background: transparent;
+}
+
+.checkbox-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: 0.15rem 0.9rem;
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-block-start: 0.65rem;
+  font-size: 0.78rem;
+}
+
+.auth-settings {
+  align-items: flex-start;
+}
+
+.auth-settings .field--grow {
+  flex-basis: 100%;
+}
+
+.auth-settings textarea {
+  inline-size: 100%;
+}

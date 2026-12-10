@@ -39,6 +39,122 @@ export interface CreatedApiKey {
   readonly createdAt: string;
 }
 
+export type AuthUserStatus = "active" | "disabled" | "banned";
+
+/** End user of a project's private `auth` schema, as shown in the panel. */
+export interface AuthUserListItem {
+  readonly id: string;
+  readonly email: string;
+  readonly displayName: string | null;
+  readonly phone: string | null;
+  readonly providers: readonly string[];
+  readonly roleIds: readonly string[];
+  readonly roleNames: readonly string[];
+  readonly emailVerifiedAt: string | null;
+  readonly lastSignInAt: string | null;
+  readonly bannedUntil: string | null;
+  readonly disabledAt: string | null;
+  readonly createdAt: string;
+}
+
+export interface AuthUserPage {
+  readonly items: readonly AuthUserListItem[];
+  readonly page: number;
+  readonly pageSize: number;
+  readonly total: number;
+}
+
+export interface AuthUserCreateInput {
+  readonly email: string;
+  readonly password: string;
+  readonly displayName?: string;
+  readonly phone?: string;
+  readonly emailConfirmed?: boolean;
+  readonly roleIds?: readonly string[];
+}
+
+export interface AuthUserUpdateInput {
+  readonly displayName?: string;
+  readonly phone?: string;
+  readonly emailConfirmed?: boolean;
+  readonly disabled?: boolean;
+}
+
+export interface AuthRoleItem {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string | null;
+  readonly createdAt: string;
+  readonly userCount: number;
+  readonly permissionCount: number;
+}
+
+export interface AuthPermissionItem {
+  readonly id: string;
+  readonly name: string;
+  readonly resource: string;
+  readonly action: string;
+  readonly description: string | null;
+  readonly createdAt: string;
+}
+
+export interface AuthSessionItem {
+  readonly id: string;
+  readonly userId: string;
+  readonly userEmail: string;
+  readonly createdAt: string;
+  readonly lastUsedAt: string | null;
+  readonly expiresAt: string;
+  readonly consumedAt: string | null;
+  readonly revokedAt: string | null;
+  readonly userAgent: string | null;
+  readonly ip: string | null;
+}
+
+export interface AuthSessionPage {
+  readonly items: readonly AuthSessionItem[];
+  readonly page: number;
+  readonly pageSize: number;
+  readonly total: number;
+}
+
+export interface AuthSettings {
+  readonly allowSignups: boolean;
+  readonly requireEmailConfirmation: boolean;
+  readonly passwordMinLength: number;
+  readonly accessTokenLifetimeMinutes: number;
+  readonly refreshTokenLifetimeDays: number;
+  readonly siteUrl: string | null;
+  readonly redirectUrls: readonly string[];
+  readonly updatedAt: string;
+}
+
+export interface AuthSettingsInput {
+  readonly allowSignups?: boolean;
+  readonly requireEmailConfirmation?: boolean;
+  readonly passwordMinLength?: number;
+  readonly accessTokenLifetimeMinutes?: number;
+  readonly refreshTokenLifetimeDays?: number;
+  readonly siteUrl?: string;
+  readonly redirectUrls?: readonly string[];
+}
+
+export interface AuthAuditItem {
+  readonly id: string;
+  readonly userId: string | null;
+  readonly userEmail: string | null;
+  readonly action: string;
+  readonly details: string | null;
+  readonly createdAt: string;
+}
+
+export interface AuthAuditPage {
+  readonly items: readonly AuthAuditItem[];
+  readonly page: number;
+  readonly pageSize: number;
+  readonly total: number;
+}
+
 export interface Bucket {
   readonly id: string;
   readonly name: string;
@@ -641,6 +757,249 @@ export class ControlClient {
       { method: "DELETE" },
       signal
     );
+  }
+
+  /** Per-project authentication administration. */
+  listAuthUsers(
+    projectId: string,
+    query: { search?: string; status?: AuthUserStatus | ""; page?: number; pageSize?: number } = {},
+    signal?: AbortSignal
+  ): Promise<AuthUserPage> {
+    const params = new URLSearchParams();
+    if (query.search?.trim()) params.set("search", query.search.trim());
+    if (query.status) params.set("status", query.status);
+    if (query.page !== undefined) params.set("page", String(query.page));
+    if (query.pageSize !== undefined) params.set("pageSize", String(query.pageSize));
+    const suffix = params.size > 0 ? `?${params.toString()}` : "";
+    return this.request<AuthUserPage>(`${this.authPath(projectId)}/users${suffix}`, {}, signal);
+  }
+
+  getAuthUser(projectId: string, userId: string, signal?: AbortSignal): Promise<AuthUserListItem> {
+    return this.request<AuthUserListItem>(
+      `${this.authPath(projectId)}/users/${encodeURIComponent(userId)}`,
+      {},
+      signal
+    );
+  }
+
+  createAuthUser(
+    projectId: string,
+    input: AuthUserCreateInput,
+    signal?: AbortSignal
+  ): Promise<AuthUserListItem> {
+    return this.request<AuthUserListItem>(
+      `${this.authPath(projectId)}/users`,
+      { method: "POST", body: JSON.stringify(input) },
+      signal
+    );
+  }
+
+  updateAuthUser(
+    projectId: string,
+    userId: string,
+    input: AuthUserUpdateInput,
+    signal?: AbortSignal
+  ): Promise<AuthUserListItem> {
+    return this.request<AuthUserListItem>(
+      `${this.authPath(projectId)}/users/${encodeURIComponent(userId)}`,
+      { method: "PATCH", body: JSON.stringify(input) },
+      signal
+    );
+  }
+
+  deleteAuthUser(projectId: string, userId: string, signal?: AbortSignal): Promise<void> {
+    return this.request<void>(
+      `${this.authPath(projectId)}/users/${encodeURIComponent(userId)}`,
+      { method: "DELETE" },
+      signal
+    );
+  }
+
+  setAuthUserPassword(
+    projectId: string,
+    userId: string,
+    password: string,
+    signal?: AbortSignal
+  ): Promise<void> {
+    return this.request<void>(
+      `${this.authPath(projectId)}/users/${encodeURIComponent(userId)}/password`,
+      { method: "PUT", body: JSON.stringify({ password }) },
+      signal
+    );
+  }
+
+  setAuthUserRoles(
+    projectId: string,
+    userId: string,
+    roleIds: readonly string[],
+    signal?: AbortSignal
+  ): Promise<void> {
+    return this.request<void>(
+      `${this.authPath(projectId)}/users/${encodeURIComponent(userId)}/roles`,
+      { method: "PUT", body: JSON.stringify({ roleIds }) },
+      signal
+    );
+  }
+
+  revokeAuthUserSessions(
+    projectId: string,
+    userId: string,
+    signal?: AbortSignal
+  ): Promise<number> {
+    return this.request<{ revoked: number }>(
+      `${this.authPath(projectId)}/users/${encodeURIComponent(userId)}/sessions`,
+      { method: "DELETE" },
+      signal
+    ).then((result) => result.revoked);
+  }
+
+  listAuthSessions(
+    projectId: string,
+    query: { userId?: string; page?: number; pageSize?: number } = {},
+    signal?: AbortSignal
+  ): Promise<AuthSessionPage> {
+    const params = new URLSearchParams();
+    if (query.userId) params.set("userId", query.userId);
+    if (query.page !== undefined) params.set("page", String(query.page));
+    if (query.pageSize !== undefined) params.set("pageSize", String(query.pageSize));
+    const suffix = params.size > 0 ? `?${params.toString()}` : "";
+    return this.request<AuthSessionPage>(
+      `${this.authPath(projectId)}/sessions${suffix}`,
+      {},
+      signal
+    );
+  }
+
+  revokeAuthSession(projectId: string, sessionId: string, signal?: AbortSignal): Promise<void> {
+    return this.request<void>(
+      `${this.authPath(projectId)}/sessions/${encodeURIComponent(sessionId)}`,
+      { method: "DELETE" },
+      signal
+    );
+  }
+
+  listAuthRoles(projectId: string, signal?: AbortSignal): Promise<AuthRoleItem[]> {
+    return this.request<AuthRoleItem[]>(`${this.authPath(projectId)}/roles`, {}, signal);
+  }
+
+  createAuthRole(
+    projectId: string,
+    input: { name: string; description?: string },
+    signal?: AbortSignal
+  ): Promise<AuthRoleItem> {
+    return this.request<AuthRoleItem>(
+      `${this.authPath(projectId)}/roles`,
+      { method: "POST", body: JSON.stringify(input) },
+      signal
+    );
+  }
+
+  updateAuthRole(
+    projectId: string,
+    roleId: string,
+    input: { name: string; description?: string },
+    signal?: AbortSignal
+  ): Promise<AuthRoleItem> {
+    return this.request<AuthRoleItem>(
+      `${this.authPath(projectId)}/roles/${encodeURIComponent(roleId)}`,
+      { method: "PATCH", body: JSON.stringify(input) },
+      signal
+    );
+  }
+
+  deleteAuthRole(projectId: string, roleId: string, signal?: AbortSignal): Promise<void> {
+    return this.request<void>(
+      `${this.authPath(projectId)}/roles/${encodeURIComponent(roleId)}`,
+      { method: "DELETE" },
+      signal
+    );
+  }
+
+  listAuthRolePermissions(
+    projectId: string,
+    roleId: string,
+    signal?: AbortSignal
+  ): Promise<readonly string[]> {
+    return this.request<{ permissionIds: readonly string[] }>(
+      `${this.authPath(projectId)}/roles/${encodeURIComponent(roleId)}/permissions`,
+      {},
+      signal
+    ).then((result) => result.permissionIds);
+  }
+
+  setAuthRolePermissions(
+    projectId: string,
+    roleId: string,
+    permissionIds: readonly string[],
+    signal?: AbortSignal
+  ): Promise<void> {
+    return this.request<void>(
+      `${this.authPath(projectId)}/roles/${encodeURIComponent(roleId)}/permissions`,
+      { method: "PUT", body: JSON.stringify({ permissionIds }) },
+      signal
+    );
+  }
+
+  listAuthPermissions(projectId: string, signal?: AbortSignal): Promise<AuthPermissionItem[]> {
+    return this.request<AuthPermissionItem[]>(`${this.authPath(projectId)}/permissions`, {}, signal);
+  }
+
+  createAuthPermission(
+    projectId: string,
+    input: { name: string; resource: string; action: string; description?: string },
+    signal?: AbortSignal
+  ): Promise<AuthPermissionItem> {
+    return this.request<AuthPermissionItem>(
+      `${this.authPath(projectId)}/permissions`,
+      { method: "POST", body: JSON.stringify(input) },
+      signal
+    );
+  }
+
+  deleteAuthPermission(
+    projectId: string,
+    permissionId: string,
+    signal?: AbortSignal
+  ): Promise<void> {
+    return this.request<void>(
+      `${this.authPath(projectId)}/permissions/${encodeURIComponent(permissionId)}`,
+      { method: "DELETE" },
+      signal
+    );
+  }
+
+  getAuthSettings(projectId: string, signal?: AbortSignal): Promise<AuthSettings> {
+    return this.request<AuthSettings>(`${this.authPath(projectId)}/settings`, {}, signal);
+  }
+
+  updateAuthSettings(
+    projectId: string,
+    input: AuthSettingsInput,
+    signal?: AbortSignal
+  ): Promise<AuthSettings> {
+    return this.request<AuthSettings>(
+      `${this.authPath(projectId)}/settings`,
+      { method: "PATCH", body: JSON.stringify(input) },
+      signal
+    );
+  }
+
+  listAuthAudit(
+    projectId: string,
+    query: { action?: string; userId?: string; page?: number; pageSize?: number } = {},
+    signal?: AbortSignal
+  ): Promise<AuthAuditPage> {
+    const params = new URLSearchParams();
+    if (query.action?.trim()) params.set("action", query.action.trim());
+    if (query.userId) params.set("userId", query.userId);
+    if (query.page !== undefined) params.set("page", String(query.page));
+    if (query.pageSize !== undefined) params.set("pageSize", String(query.pageSize));
+    const suffix = params.size > 0 ? `?${params.toString()}` : "";
+    return this.request<AuthAuditPage>(`${this.authPath(projectId)}/audit${suffix}`, {}, signal);
+  }
+
+  private authPath(projectId: string): string {
+    return `/projects/${encodeURIComponent(projectId)}/auth`;
   }
 
   listBuckets(projectId: string, signal?: AbortSignal): Promise<Bucket[]> {

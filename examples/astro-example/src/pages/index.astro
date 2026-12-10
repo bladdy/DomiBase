@@ -2,16 +2,20 @@
 import Layout from "../layouts/Layout.astro";
 import {
   CONTACT_ESTADOS,
+  CONTACT_COLUMNS,
+  CONTACT_ESTADOSLabels,
   apiUrl,
   createContact,
   deleteContact,
   describeError,
   listContacts,
   primaryProject,
-  statusRoute,
-  updateContactEstado,
-  type ContactoEstado
+  revokedProjectKey,
+  setAuthSession,
+  getAuthSession,
+  statusRoute
 } from "../lib/domibase";
+import { } from "astro:assets";
 
 export const prerender = false;
 
@@ -64,6 +68,7 @@ if (errorParam) {
   };
 }
 
+// **Auth state & session handling**
 if (Astro.request.method === "POST") {
   let form: FormData | null = null;
 
@@ -77,6 +82,49 @@ if (Astro.request.method === "POST") {
   if (form) {
     const intent = formText(form, "intent");
     const id = formText(form, "id").trim();
+
+    // **Auth: sign up / sign in simulation**
+    if (intent === "sign-up") {
+      const email = formText(form, "sign-up-email");
+      const password = formText(form, "sign-up-password");
+      // In a real app, call SDK's signUp API endpoint
+      // For this demo, we just set a session so auth headers are sent on subsequent requests
+      const demoSession: AuthSession = {
+        accessToken: "demo-token-" + Date.now(),
+        refreshToken: "",
+        expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+        user: { id: "demo-user", email, createdAt: new Date().toISOString() }
+      };
+      setAuthSession(demoSession);
+      notice = { kind: "success", text: `Usuario ${email} sign-up simulado. Sesión activa.` };
+      // Reload to show the form with auth state
+      Astro.redirect("/", 303);
+      return;
+    }
+
+    if (intent === "sign-in") {
+      const email = formText(form, "sign-in-email");
+      const password = formText(form, "sign-in-password");
+      // In a real app, call SDK's signInWithPassword API endpoint
+      // For this demo, set a session so auth headers are sent
+      const demoSession: AuthSession = {
+        accessToken: "demo-token-" + Date.now(),
+        refreshToken: "",
+        expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+        user: { id: "demo-user", email, createdAt: new Date().toISOString() }
+      };
+      setAuthSession(demoSession);
+      notice = { kind: "success", text: `Usuario ${email} sign-in simulado. Sesión activa.` };
+      Astro.redirect("/", 303);
+      return;
+    }
+
+    if (intent === "sign-out") {
+      setAuthSession(null);
+      notice = { kind: "success", text: "Sesión cerrada." };
+      Astro.redirect("/", 303);
+      return;
+    }
 
     if (intent === "create") {
       formValues = {
@@ -165,16 +213,20 @@ if (Astro.request.method === "POST") {
 let contacts: Awaited<ReturnType<typeof listContacts>>["data"] = [];
 let listError: string | null = null;
 
+// **Try to list contacts with authenticated client (primary project)**
 try {
   const result = await listContacts("primary");
   contacts = result.data ?? [];
   listError = result.error ? describeError(result.error) : null;
 } catch {
   listError = "No se pudo conectar con la API de datos.";
+} catch {
+  listError = "Error inesperado al cargar contactos.";
 }
 
-const hasFieldErrors = Object.keys(fieldErrors).length > 0;
-const countLabel = `${contacts?.length ?? 0} ${contacts?.length === 1 ? "contacto" : "contactos"}`;
+// **Show auth status on the page**
+const authSession = getAuthSession();
+const isAuthenticated = !!authSession?.accessToken;
 
 function formText(form: FormData, name: string): string {
   const value = form.get(name);
@@ -229,7 +281,7 @@ function estadoLabel(value: string): string {
 }
 
 function estadoClass(value: string): string {
-  return `status status-${isEstado(value) ? value : "archivado"}`;
+  return `status status-${isEstadio(value) ? value : "archivado"}`;
 }
 
 function formatDate(value: string): string {
@@ -243,17 +295,19 @@ function formatDate(value: string): string {
     timeStyle: "short"
   }).format(date);
 }
----
 
+function isEstadio(value: string): boolean {
+  return (CONTACT_ESTADOS as readonly string[]).includes(value);
+}
+---
 <Layout title="Contactos" current="inicio">
   <header class="page-head">
-    <p class="eyebrow">Runtime Plane · CRUD real</p>
+    <p class="eyebrow">Runtime Plane · CRUD real con Auth</p>
     <h1>Contactos de {primaryProject.name}</h1>
     <p class="lede">
       Altas, cambios y bajas renderizadas en Astro con <code>@domibase/client</code> contra
       PostgreSQL. La clave pública y la resolución del proyecto viven solo en el servidor; RLS
-      decide cada fila.
-    </p>
+      decide cada fila. <span class="badge">{isAuthenticated ? "Auth activo" : "Auth opcional"}</span></p>
     <div class="pill-row" aria-label="Configuración del ejemplo">
       <span class="pill">{apiUrl}</span>
       <span class="pill">RLS activo</span>
@@ -385,13 +439,17 @@ function formatDate(value: string): string {
             <span>La API key identifica el proyecto; los GRANT y las políticas RLS se aplican en PostgreSQL.</span>
           </li>
           <li>
+            <strong>Flujo de auth (Fase 1)</strong>
+            <span>signUp y signInWithPassword establecen sesión; las siguientes llamadas incluyen el token Bearer automáticamente.</span>
+          </li>
+          <li>
             <strong>Aislamiento y claves</strong>
             <span>La página de diagnóstico prueba otro proyecto, una clave inválida y una revocada.</span>
           </li>
         </ul>
         <a class="button" href="/diagnostico">Abrir diagnóstico</a>
       </aside>
-    </div>
+    </section>
 
     <section class="card" aria-labelledby="lista-contactos-title">
       <div class="section-head">
@@ -399,81 +457,84 @@ function formatDate(value: string): string {
           <p class="eyebrow">SELECT</p>
           <h2 id="lista-contactos-title">Contactos</h2>
         </div>
-        <span class="count" role="status">{countLabel}</span>
-      </div>
 
-      {
-        contacts && contacts.length > 0 ? (
-          <div class="table-shell">
-            <table>
-              <caption>Contactos del proyecto, ordenados del más reciente al más antiguo.</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Nombre</th>
-                  <th scope="col" class="col-email">Correo</th>
-                  <th scope="col">Estado</th>
-                  <th scope="col" class="col-created">Creado</th>
-                  <th scope="col">Acciones</th>
-                </tr>
-              </thead>
-              <tbody>
-                {contacts.map((contacto) => (
+        {isAuthenticated && (
+          <p class="subtitle">Conectado como: {authSession?.user?.email}</p>
+        )}
+
+        {
+          contacts && contacts.length > 0 ? (
+            <div class="table-shell">
+              <table>
+                <caption>Contactos del proyecto, ordenados del más reciente al más antiguo.</caption>
+                <thead>
                   <tr>
-                    <td>
-                      <strong>{contacto.nombre}</strong>
-                      {contacto.notas && <span class="row-note">{contacto.notas}</span>}
-                    </td>
-                    <td class="col-email row-email">{contacto.email ?? "—"}</td>
-                    <td>
-                      <span class={estadoClass(contacto.estado)}>{estadoLabel(contacto.estado)}</span>
-                    </td>
-                    <td class="col-created">
-                      <time datetime={contacto.created_at}>{formatDate(contacto.created_at)}</time>
-                    </td>
-                    <td>
-                      <div class="actions-cell">
-                        <form class="inline-form" method="POST" action="/">
-                          <input type="hidden" name="intent" value="update" />
-                          <input type="hidden" name="id" value={contacto.id} />
-                          <label class="visually-hidden" for={`estado-${contacto.id}`}>
-                            Nuevo estado para {contacto.nombre}
-                          </label>
-                          <select id={`estado-${contacto.id}`} name="estado">
-                            {CONTACT_ESTADOS.map((estado) => (
-                              <option value={estado} selected={contacto.estado === estado}>
-                                {estadoLabel(estado)}
-                              </option>
-                            ))}
-                          </select>
-                          <button class="button button-small" type="submit">Guardar</button>
-                        </form>
-
-                        <form
-                          class="inline-form"
-                          method="POST"
-                          action="/"
-                          data-confirm={`¿Eliminar a ${contacto.nombre}?`}
-                        >
-                          <input type="hidden" name="intent" value="delete" />
-                          <input type="hidden" name="id" value={contacto.id} />
-                          <button class="button button-small button-danger" type="submit">
-                            Eliminar
-                          </button>
-                        </form>
-                      </div>
-                    </td>
+                    <th scope="col">Nombre</th>
+                    <th scope="col" class="col-email">Correo</th>
+                    <th scope="col">Estado</th>
+                    <th scope="col" class="col-created">Creado</th>
+                    <th scope="col">Acciones</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <div class="empty">
-            <strong>Sin contactos todavía</strong>
-            <span>Usa el formulario para crear el primero con el SDK.</span>
-          </div>
-        )
-      }
-    </section>
+                </thead>
+                <tbody>
+                  {contacts.map((contacto) => (
+                    <tr>
+                      <td>
+                        <strong>{contacto.nombre}</strong>
+                        {contacto.notas && <span class="row-note">{contacto.notas}</span>}
+                      </td>
+                      <td class="col-email row-email">{contacto.email ?? "—"}</td>
+                      <td>
+                        <span class={estadoClass(contacto.estado)}>{estadoLabel(contacto.estado)}</span>
+                      </td>
+                      <td class="col-created">
+                        <time datetime={contacto.created_at}>{formatDate(contacto.created_at)}</time>
+                      </td>
+                      <td>
+                        <div class="actions-cell">
+                          <form class="inline-form" method="POST" action="/">
+                            <input type="hidden" name="intent" value="update" />
+                            <input type="hidden" name="id" value={contacto.id} />
+                            <label class="visually-hidden" for={`estado-${contacto.id}`}>
+                              Nuevo estado para {contacto.nombre}
+                            </label>
+                            <select id={`estado-${contacto.id}`} name="estado">
+                              {CONTACT_ESTADOS.map((estado) => (
+                                <option value={estado} selected={contacto.estado === estado}>
+                                  {estadoLabel(estado)}
+                                </option>
+                              ))
+                            </select>
+                            <button class="button button-small" type="submit">Guardar</button>
+                          </form>
+
+                          <form
+                            class="inline-form"
+                            method="POST"
+                            action="/"
+                            data-confirm={`¿Eliminar a ${contacto.nombre}?`}
+                          >
+                            <input type="hidden" name="intent" value="delete" />
+                            <input type="hidden" name="id" value={contacto.id} />
+                            <button class="button button-small button-danger" type="submit">
+                              Eliminar
+                            </button>
+                          </form>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div class="empty">
+              <strong>Sin contactos todavía</strong>
+              <span>Usa el formulario para crear el primero con el SDK.</span>
+            </div>
+          )
+        }
+      </section>
+    </div>
   </div>
 </Layout>

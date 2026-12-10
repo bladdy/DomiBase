@@ -1,6 +1,6 @@
 # Fase 6 (post-MVP) — Panel privado de administración
 
-> **Documento histórico (2026-12-07).** Describe capacidades que ya no forman parte de la superficie soportada. El código se conserva pero está apagado por defecto (`DOMIBASE_ENABLE_LEGACY_MODULES=false`). Ver `docs/implementation/scope-matrix.md`.
+> **Documento histórico (2026-12-07).** Describe el plan y las capacidades de la Fase 6. Las capacidades retiradas (Storage, Functions, Realtime, Extensiones y Auditoría global) están apagadas por defecto (`DOMIBASE_ENABLE_LEGACY_MODULES=false`); SQL, migraciones, backups y catálogo PostgreSQL siguen soportados. Estado vigente en `docs/implementation/scope-matrix.md` y `docs/implementation/auth-06-admin.md`.
 
 ## Estado
 

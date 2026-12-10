@@ -9,6 +9,7 @@ export interface NormalizedConfig {
   timeout?: number;
   headers: Record<string, string>;
   fetchImpl: typeof fetch;
+  authToken?: string;
 }
 
 export interface WireRequest {
@@ -17,6 +18,7 @@ export interface WireRequest {
   query: URLSearchParams;
   body?: unknown;
   signal?: AbortSignal;
+  authToken?: string;
 }
 
 interface Deadline {
@@ -56,6 +58,11 @@ export class HttpTransport {
       // The project key is authoritative: custom headers cannot replace it.
       apikey: this.config.projectKey
     };
+
+    // Add bearer token if provided via request (for authenticated requests)
+    if (request.authToken) {
+      headers["Authorization"] = `Bearer ${request.authToken}`;
+    }
 
     return { method: request.method, headers };
   }

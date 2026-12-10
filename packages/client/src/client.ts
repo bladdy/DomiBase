@@ -11,10 +11,6 @@ export interface DomiBaseClient {
   from<TRow extends Row = Row>(table: string): QueryBuilder<TRow>;
 }
 
-/**
- * Creates a DomiBase client. The public project key only identifies the project;
- * PostgreSQL GRANT/RLS decisions are made server-side.
- */
 export function createClient(config: DomiBaseConfig): DomiBaseClient {
   const normalized = normalizeConfig(config);
   const transport = new HttpTransport(normalized);
@@ -24,6 +20,24 @@ export function createClient(config: DomiBaseConfig): DomiBaseClient {
       return QueryBuilderImpl.create<TRow>(transport, normalizeTable(table));
     }
   };
+}
+
+function normalizeTable(value: string): string {
+  if (typeof value !== "string") {
+    throw new DomiBaseError({ code: "INVALID_ARGUMENT", message: "Table name must be a string." });
+  }
+
+  const table = value.trim();
+
+  if (table.length === 0 || table.length > MAX_TABLE_LENGTH) {
+    throw new DomiBaseError({ code: "INVALID_ARGUMENT", message: "Table name is invalid." });
+  }
+
+  if (/[\/\u0000-\u001f]/.test(table)) {
+    throw new DomiBaseError({ code: "INVALID_ARGUMENT", message: "Table name is invalid." });
+  }
+
+  return table;
 }
 
 function normalizeConfig(config: DomiBaseConfig): NormalizedConfig {
@@ -146,24 +160,6 @@ function normalizeHeaders(value: unknown): Record<string, string> {
   }
 
   return headers;
-}
-
-function normalizeTable(value: string): string {
-  if (typeof value !== "string") {
-    throw new DomiBaseError({ code: "INVALID_ARGUMENT", message: "Table name must be a string." });
-  }
-
-  const table = value.trim();
-
-  if (table.length === 0 || table.length > MAX_TABLE_LENGTH) {
-    throw new DomiBaseError({ code: "INVALID_ARGUMENT", message: "Table name is invalid." });
-  }
-
-  if (/[\/\u0000-\u001f]/.test(table)) {
-    throw new DomiBaseError({ code: "INVALID_ARGUMENT", message: "Table name is invalid." });
-  }
-
-  return table;
 }
 
 function invalidConfig(message: string): DomiBaseError {

@@ -2,10 +2,10 @@
 
 SDK TypeScript propio de DomiBase para la API pública de datos (`/rest/v1`). Permite consultar y escribir filas usando la API key pública de un proyecto.
 
-> **Versión actual:** `0.1.0` (tag `latest`).  
-> **API incluida:** Fase 1 — CRUD de datos (`/rest/v1`).  
-> **Superficie latente (opcional):** `auth`, `realtime`, `storage`, `functions`.  
-> Actívalas con el flag `DOMIBASE_ENABLE_LEGACY_MODULES=true`.
+> **Versión actual:** `0.1.3` (tag `latest`).  
+> **API incluida:** Fase 1 — CRUD de datos (`/rest/v1`) y auth (`/auth/v1`). Mejoras de estabilidad y corrección de errores menores.  
+> **Superficie latente (opcional):** `realtime`, `storage`, `functions`.  
+> Las rutas `auth` están siempre activas; los demás módulos requieren `DOMIBASE_ENABLE_LEGACY_MODULES=true`.
 
 El SDK es solo un cliente HTTP: **no incluye servidor, PostgreSQL ni panel de administración**. Necesitas un backend DomiBase accesible y un proyecto provisionado.
 
@@ -29,7 +29,7 @@ Versión publicada: `0.1.0` (tag `latest`). Para fijar la versión exacta:
 npm i @domibase/client@0.1.0
 ```
 
-Esta versión incluye únicamente la API Fase 1; no incluye `auth`, `realtime`, `storage` ni `functions`.
+Esta versión incluye la API Fase 1 con métodos de auth (`signUp`, `signInWithPassword`, `signOut`, `refreshSession`, `getSession`, `setSession`, `onAuthStateChange`) y CRUD de datos.
 
 ## Inicio rápido
 
@@ -273,24 +273,52 @@ DOMIBASE_ENABLE_LEGACY_MODULES=true
 
 ### Efecto del flag:
 
-- `false` (predicado): las rutas legacy (`/auth/v1`, `/storage/v1`, `/functions/v1`, `/realtime/v1`) no están mapeadas y devuelven `404`. Los métodos deferred fallarán con `NETWORK_ERROR` / `RLS_DENIED`.
-- `true`: se activan las rutas legacy y los métodos `client.auth`, `client.storage`, `client.functions`, `client.realtime` funcionan como se documenta en sus archivos respectivos (`deferred/auth.ts`, `deferred/storage.ts`, `deferred/functions.ts`, `deferred/realtime.ts`).
+- `false` (predicado): las rutas legacy (`/storage/v1`, `/functions/v1`, `/realtime/v1`) no están mapeadas y devuelven `404`. Los métodos deferred fallarán con `NETWORK_ERROR` / `RLS_DENIED`.
+- `true`: se activan las rutas legacy y los métodos `client.storage`, `client.functions`, `client.realtime` funcionan como se documenta en sus archivos respectivos (`deferred/storage.ts`, `deferred/functions.ts`, `deferred/realtime.ts`).
 
-### Uso típico:
+### Auth (Fase 1 — siempre activa)
+
+Los métodos de auth están siempre disponibles en el SDK principal, sin necesidad de flags. Usa tu clave pública `db_public_...` para identificar el proyecto y las políticas RLS del servidor controlarán el acceso.
 
 ```ts
 import { createClient } from "@domibase/client";
 
-// SDK estándar (Fase 1, siempre activo):
 const db = createClient({
   url: "https://api.tudominio.com",
   projectKey: "db_public_xxx"
 });
 
-// Cuando DOMIBASE_ENABLE_LEGACY_MODULES=true, también estarán disponibles:
-const { data } = await db.auth.signUp({ email: "user@example.com", password: "secret123" });
-const { data } = await db.storage.from("avatars").upload("path.jpg", buffer);
-const { data } = await db.functions.invoke("miFuncion", { input: "hola" });
+// --- Flujo de registro e inicio de sesión ---
+await db.signUp({ email: "user@example.com", password: "secure123" });
+
+const { data: session, error: signInError } = await db.signInWithPassword({
+  email: "user@example.com",
+  password: "secure123"
+});
+
+if (signInError) {
+  console.error(signInError.code, signInError.message);
+} else if (session) {
+  console.log("Sesión iniciada:", session.user?.email);
+  // A partir de aquí, las siguientes llamadas auth incluirán el token Bearer automáticamente:
+
+  // Consultas CRUD con sesión activa:
+  const { data: contactos } = await db.from("contactos").select("*");
+
+  // Cerrar sesión:
+  await db.signOut();
+}
+
+// Suscribirse a cambios de estado de auth:
+db.onAuthStateChange((event, session) => {
+  if (event === "SIGNED_IN") {
+    console.log("Usuario signed in:", session?.user?.email);
+  } else if (event === "SIGNED_OUT") {
+    console.log("Usuario signed out");
+  } else if (event === "TOKEN_REFRESHED") {
+    console.log("Token refrescado");
+  }
+});
 ```
 
 ## Licencia

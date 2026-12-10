@@ -1,21 +1,27 @@
 # Matriz de superficie: soportado, latente e histórico
 
-**Vigente desde:** 2026-12-07
-**Fuente de las decisiones:** `PRODUCT.md` y `docs/implementation/admin-minimal-scope.md`.
+**Vigente desde:** 2026-12-09
+**Fuente de las decisiones:** `PRODUCT.md`, `docs/implementation/admin-minimal-scope.md`
+y `docs/implementation/auth-06-admin.md`.
 
-El producto soportado es el flujo mínimo:
+El producto soportado es el flujo mínimo **más Auth por proyecto, editor SQL y catálogo
+PostgreSQL**:
 
-`Login → Proyectos → PostgreSQL → Tablas/campos/registros → Conexión → SDK`
+`Login → Proyectos → PostgreSQL → Tablas/campos/registros → Autenticación → SQL/Catálogo → Conexión → SDK`
 
-Todo lo demás sigue en el repositorio, pero **deja de estar expuesto por defecto**. El host
-lo controla con una sola variable:
+Auth tiene su **propio** interruptor; el resto de capacidades retiradas comparte el flag
+legacy:
 
 ```dotenv
-DOMIBASE_ENABLE_LEGACY_MODULES=false   # valor por defecto
+DOMIBASE_ENABLE_AUTH=true               # valor por defecto
+DOMIBASE_ENABLE_LEGACY_MODULES=false    # valor por defecto
 ```
 
-- `false`: las rutas retiradas **no se mapean** y responden `404`.
-- `true`: se reactiva el código histórico, solo para tests legacy o verificación puntual.
+- `DOMIBASE_ENABLE_AUTH=false`: `/auth/v1` y `/api/v1/projects/{id}/auth/...` **no se
+  mapean** y responden `404`; el esquema `auth` de proyectos ya provisionados se conserva.
+- `DOMIBASE_ENABLE_LEGACY_MODULES=false`: las capacidades retiradas (Storage, Functions,
+  Realtime, Extensiones y Auditoría global) **no se mapean**.
+- Activar cualquiera de los dos a `true` expone solo su superficie; no se mezclan.
 
 ## 1. Superficie soportada (siempre activa)
 
@@ -29,39 +35,41 @@ DOMIBASE_ENABLE_LEGACY_MODULES=false   # valor por defecto
 | Esquema: políticas RLS | `/schema/tables/{table}/policies` | `TableEditorSection` | — | `SchemaControlTests`, `SchemaAdminTests` |
 | Datos: vista previa | `GET /api/v1/projects/{id}/data/tables/{table}/rows` | `TableEditorSection` | — | `DataPreviewTests` |
 | Datos: edición | `POST/PATCH/DELETE /api/v1/projects/{id}/data/tables/{table}/rows` | `TableEditorSection` | — | `DataPreviewTests`, `SchemaControlTests` |
+| Editor SQL | `POST /api/v1/projects/{id}/sql/query` | `SqlSection` | — | `SqlQueryTests` |
+| Catálogo PostgreSQL | tablas, funciones, triggers, índices y políticas | `DatabaseSection`, `PoliciesSection` | — | `SchemaAdminTests`, `SchemaControlTests` |
+| Migraciones | `GET/POST /api/v1/projects/{id}/migrations` | `MigrationSection` | — | `MigrationTests` |
+| Backups | `/api/v1/projects/{id}/backups...` | `BackupsSection` | — | `ProjectBackupTests`, `BackupSecurityTests` |
 | Runtime REST | `GET/POST/PATCH/DELETE /rest/v1/{table}` | — | `createClient`, `from`, query builder | `RuntimeCrudTests`, `RuntimeSecurityTests` |
+| Auth runtime | `POST /auth/v1/register`, `/login`, `/refresh`, `/logout` | — | — | `AuthEndpointsTests`, `RuntimeAuthTests` |
+| Auth admin (Control Plane) | `/api/v1/projects/{id}/auth/users`, `/sessions`, `/roles`, `/permissions`, `/settings`, `/audit` | `AuthSection` | — | `AuthAdminEndpointsTests` |
 | Diagnóstico de provisioning | `GET /api/v1/projects/{id}/provisioning-operations` | — | — | `ProvisioningLifecycleTests` |
 
 Notas:
 
-- `GET /schema/views`, `GET /schema/functions`, los índices y `PATCH` de columnas existen en el
-  backend y tienen tests, pero no están en la UI mínima. Se consideran **API interna**, no
-  contrato público: no se documentan como soportados ni se prometen en el panel.
-- El panel muestra solo `anon` como rol visible. Los roles `anon` y `authenticated` se siguen
-  creando en PostgreSQL porque son destino de políticas RLS, no porque exista Auth de usuarios
-  finales.
+- `GET /schema/views` y `PATCH` de columnas existen en el backend y tienen tests, pero no se
+  ofrecen en el panel; se consideran **API interna**, no contrato público.
+- El panel muestra solo `anon` como rol visible en políticas RLS. Los roles `anon` y
+  `authenticated` se crean en PostgreSQL porque son destino de políticas RLS.
+- Auth es superficie soportada: crea usuarios finales por proyecto en el esquema `auth`
+  (nunca accesible vía `/rest/v1`) y los administra desde el panel. Ver
+  `docs/implementation/auth-06-admin.md`.
 
-## 2. Superficie latente (código conservado, apagado por defecto)
+## 2. Superficie latente (código conservado, apagada por defecto)
 
 | Capacidad | Rutas que se apagan | SDK | Componente sin montar | Tests legacy |
 |---|---|---|---|---|
-| Auth de usuarios finales | `/auth/v1/register`, `/login`, `/refresh`, `/logout` | `deferred/auth.ts` | — | `AuthEndpointsTests`, `AuthServiceDirectTests`, `AuthUserRepositoryTests`, `RuntimeAuthTests` |
 | Storage | `/storage/v1/{bucket}...`, `/api/v1/projects/{id}/buckets` | `deferred/storage.ts` | `BucketsSection` | `StorageTests` |
 | Functions | `/functions/v1/{name}`, `/api/v1/projects/{id}/functions` | `deferred/functions.ts` | `FunctionsSection` | `FunctionsTests` |
 | Realtime | Hub `/realtime/v1` | `deferred/realtime.ts` | — | `RealtimeTests` |
-| SQL Editor | `POST /api/v1/projects/{id}/sql/query` | — | `SqlSection` | `SqlQueryTests` |
-| Migraciones | `GET/POST /api/v1/projects/{id}/migrations` | — | `MigrationSection` | `MigrationTests` |
 | Extensiones | `GET/POST/DELETE /api/v1/projects/{id}/extensions` | — | `ExtensionsSection` | `ExtensionTests` |
-| Backups | `/api/v1/projects/{id}/backups...` | — | `BackupsSection` | `ProjectBackupTests`, `BackupSecurityTests` |
-| Auditoría | `GET /api/v1/audit` | — | `AuditSection` | `AuditViewerTests`, `AuditSecurityTests` |
+| Auditoría global | `GET /api/v1/audit` | — | `AuditSection` | `AuditViewerTests`, `AuditSecurityTests` |
 
-Con el flag apagado:
+Con el flag legacy apagado:
 
-- `RuntimeResolutionMiddleware` no resuelve API keys en `/auth/v1`, `/storage/v1`,
-  `/functions/v1` ni `/realtime/v1`: la petición muere en 404 sin tocar la base de control.
-- El provisioning de proyectos nuevos **omite el esquema `auth`** (`auth.users`,
-  `auth.refresh_tokens`). Los roles `anon`/`authenticated` se crean igual.
-- Los proyectos ya provisionados no se modifican: conservan su esquema `auth` si lo tenían.
+- `RuntimeResolutionMiddleware` no resuelve API keys en `/storage/v1`, `/functions/v1`
+  ni `/realtime/v1`: la petición muere en 404 sin tocar la base de control.
+- El provisioning de proyectos nuevos **omite** el esquema de Storage/Functions/Realtime.
+- Los proyectos ya provisionados no se modifican.
 
 ## 3. Código histórico (no es superficie)
 
@@ -69,23 +77,27 @@ Con el flag apagado:
 |---|---|
 | `docs/implementation/roadmap.md` | Histórico: fases P0–P2 completadas en su momento, no todas vigentes |
 | `docs/implementation/phase-*.md` | Histórico: registro de cada fase |
-| `docs/implementation/p1-*.md`, `p2-*.md` | Histórico: extensiones retiradas |
+| `docs/implementation/p1-*.md`, `p2-*.md` | Histórico: registro de las fases P1/P2; algunas capacidades (SQL, migraciones, backups) siguen vigentes |
 | `docs/implementation/technical-audit.md` | Histórico: auditoría de 2026-11-17 |
 | `docs/implementation/admin-panel-plan.md` | Histórico: reemplazado por `admin-minimal-scope.md` |
 
 `docs/architecture/overview.md` y `docs/architecture/security.md` describen el diseño completo
-(histórico y vigente). Cuando una capacidad está retirada, se marca explícitamente como
-"latente tras `DOMIBASE_ENABLE_LEGACY_MODULES`".
+(histórico y vigente). Auth se describe como superficie soportada tras
+`DOMIBASE_ENABLE_AUTH`; el resto de capacidades retiradas se marcan como "latentes tras
+`DOMIBASE_ENABLE_LEGACY_MODULES`".
 
 ## 4. Cómo se verifica
 
 ```powershell
-# Superficie soportada (flag false / ausente)
+# Superficie soportada (Auth y legacy con sus valores por defecto)
 dotnet test backend/tests/DomiBase.UnitTests
 dotnet test backend/tests/DomiBase.IntegrationTests --filter "Category!=Legacy"
 dotnet test backend/tests/DomiBase.SecurityTests --filter "Category!=Legacy"
 
-# Superficie retirada (flag true)
+# Auth admin por proyecto
+dotnet test backend/tests/DomiBase.IntegrationTests --filter "FullyQualifiedName~AuthAdminEndpointsTests"
+
+# Superficie retirada (legacy true)
 $env:DOMIBASE_ENABLE_LEGACY_MODULES = "true"
 dotnet test backend/tests/DomiBase.IntegrationTests --filter "Category=Legacy"
 dotnet test backend/tests/DomiBase.SecurityTests --filter "Category=Legacy"
@@ -94,4 +106,6 @@ dotnet test backend/tests/DomiBase.SecurityTests --filter "Category=Legacy"
 Evidencia específica del flag:
 
 - `LegacySurfaceTests`: las rutas retiradas devuelven 404 y las soportadas siguen respondiendo.
-- `ProvisioningLifecycleTests`: el esquema `auth` existe solo cuando el flag está activo.
+- `AuthModuleTests`: `DOMIBASE_ENABLE_AUTH` decide el mapeo de `/auth/v1` y admin auth.
+- `AuthAdminEndpointsTests`: usuarios, sesiones, roles/permisos, settings y auditoría reales.
+- `ProvisioningLifecycleTests`: el esquema `auth` (v2) existe y es idempotente al reprovisionar.

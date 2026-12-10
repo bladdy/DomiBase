@@ -14,5 +14,6 @@ export type {
   DomiBaseResponse,
   FilterValue,
   OrderOptions,
-  Row
+  Row,
+  AuthSession
 } from "./types.js";

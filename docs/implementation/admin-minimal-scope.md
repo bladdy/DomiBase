@@ -4,11 +4,19 @@
 
 Decisión validada el 2026-11-18. Este documento sustituye a `admin-panel-plan.md` como fuente de verdad del panel. Los informes de fases anteriores quedan como registro histórico: describen capacidades que ya no deben aparecer en navegación, exports activos ni documentación de uso.
 
+> **Actualización 2026-12-09.** El panel incorpora **Autenticación por proyecto**
+> (usuarios, sesiones, roles/permisos, configuración y auditoría) con su propio flag
+> `DOMIBASE_ENABLE_AUTH` (por defecto `true`), además de las pestañas **SQL** y
+> **Base de datos** (catálogo PostgreSQL, migraciones y backups), que están soportadas y
+> siempre mapeadas. `DOMIBASE_ENABLE_LEGACY_MODULES` solo gobierna Storage, Functions,
+> Realtime, Extensiones y Auditoría global. Detalle en `scope-matrix.md` y
+> `auth-06-admin.md`.
+
 ## Objetivo
 
 Reducir DomiBase a una herramienta privada y comprensible:
 
-`Login → Proyectos → PostgreSQL → Tablas/campos/registros → Conexión → SDK`
+`Login → Proyectos → PostgreSQL → Tablas/campos/registros → Autenticación → SQL/Catálogo → Conexión → SDK`
 
 Se conservan Control Plane, Runtime Plane, provisioning, RLS y el SDK funcional. No se reescribe la arquitectura.
 
@@ -17,7 +25,7 @@ Se conservan Control Plane, Runtime Plane, provisioning, RLS y el SDK funcional.
 1. **Login:** `POST /admin/v1/login` con `DOMIBASE_ADMIN_USERNAME` / `DOMIBASE_ADMIN_PASSWORD`. Devuelve una sesión `dbsess_` HMAC-SHA-256 con caducidad configurable. Rate limit `admin-login` de 10 intentos/minuto/IP. La sesión se guarda solo en `sessionStorage`.
 2. **Token de servicio:** `DOMIBASE_ADMIN_TOKEN` sigue existiendo para automatizaciones y tests, pero el panel no lo usa ni lo solicita.
 3. **Navegación global:** solo Proyectos (crear, abrir, editar cupo, eliminar).
-4. **Navegación de proyecto:** Resumen, Table Editor, Conexión y Volver a proyectos.
+4. **Navegación de proyecto:** Resumen, Table Editor, Autenticación, SQL, Base de datos, Conexión y Volver a proyectos.
 5. **Table Editor:** usa la Control API para DDL tipado y para escrituras de filas; nunca expone la API key pública al navegador ni acepta SQL libre. Las políticas RLS se limitan a `anon_select` / `anon_insert` con expresión fija `true`.
 6. **Conexión:** muestra URL de la API, clave pública, metadatos PostgreSQL no secretos, configuración JSON y ejemplo del SDK. La clave completa se muestra solo al crearla o rotarla.
 7. **SDK:** el código de Auth/Storage/Realtime/Functions permanece en el repositorio por razones históricas, pero no está en `src/index.ts` ni en la documentación soportada.
@@ -30,12 +38,17 @@ Ocultar la UI no era suficiente: el host seguía registrando las rutas retiradas
 superficie se aplica en el servidor:
 
 - `DOMIBASE_ENABLE_LEGACY_MODULES=false` por defecto.
-- Con el flag apagado, Auth, Storage, Functions, Realtime, SQL, Migraciones, Extensiones,
-  Backups y Auditoría **no se mapean** y responden `404`.
-- El provisioning de proyectos nuevos omite el esquema `auth`; los roles `anon` y
-  `authenticated` se siguen creando porque son destino de políticas RLS.
-- Los tests de esas capacidades están marcados `[Trait("Category", "Legacy")]` y corren en
-  una pasada separada con el flag activo.
+- Con el flag apagado, Storage, Functions, Realtime, Extensiones y Auditoría global **no se
+  mapean** y responden `404`.
+- Auth tiene su propio flag `DOMIBASE_ENABLE_AUTH` (por defecto `true`): mapea
+  `/auth/v1` y `/api/v1/projects/{id}/auth/...`. Con `false` responden `404` y el esquema
+  `auth` ya provisionado se conserva.
+- El provisioning crea/actualiza el esquema `auth` (idempotente, v2) y los roles `anon` y
+  `authenticated`, que son destino de políticas RLS.
+- SQL, migraciones, backups, catálogo PostgreSQL y edición de datos están soportados y se
+  mapean siempre.
+- Los tests de las capacidades retiradas están marcados `[Trait("Category", "Legacy")]` y
+  corren en una pasada separada con el flag activo.
 
 Detalle y comandos: `docs/implementation/scope-matrix.md` y `docs/development/local-setup.md`.
 

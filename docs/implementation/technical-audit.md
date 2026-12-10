@@ -1,6 +1,6 @@
 # Auditoría técnica integral de DomiBase
 
-> **Documento histórico (2026-12-07).** Describe capacidades que ya no forman parte de la superficie soportada. El código se conserva pero está apagado por defecto (`DOMIBASE_ENABLE_LEGACY_MODULES=false`). Ver `docs/implementation/scope-matrix.md`.
+> **Documento histórico (2026-12-07).** Inventaría el estado del 2026-11-17. Las capacidades retiradas (Storage, Functions, Realtime, Extensiones y Auditoría global) están apagadas por defecto (`DOMIBASE_ENABLE_LEGACY_MODULES=false`); SQL, migraciones, backups y catálogo PostgreSQL siguen soportados. Ver `docs/implementation/scope-matrix.md`.
 
 **Fecha:** 2026-11-17  
 **Propósito:** documentar exactamente qué está desarrollado, cómo está construido y qué capacidades ofrece actualmente, como insumo para una comparación posterior e independiente contra Supabase.  

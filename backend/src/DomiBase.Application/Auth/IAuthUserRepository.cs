@@ -48,6 +48,13 @@ public interface IAuthUserRepository
         string passwordHash,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Stamps the successful sign-in time on the user row.</summary>
+    Task TouchLastSignInAsync(
+        RuntimeProjectContext context,
+        Guid userId,
+        DateTimeOffset signedInAt,
+        CancellationToken cancellationToken = default);
+
     Task CreateRefreshTokenAsync(
         RuntimeProjectContext context,
         Guid userId,

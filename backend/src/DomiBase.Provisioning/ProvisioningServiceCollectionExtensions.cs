@@ -1,4 +1,4 @@
-using DomiBase.Application.Configuration;
+using DomiBase.Application.Auth.Admin;
 using DomiBase.Application.Extensions;
 using DomiBase.Application.Projects;
 using DomiBase.Application.Query;
@@ -30,9 +30,7 @@ public static class ProvisioningServiceCollectionExtensions
         services.AddSingleton(new ProvisioningOptions
         {
             ConnectionString = connectionString,
-            AdminDatabase = configuration["PROVISIONING_ADMIN_DATABASE"] ?? "postgres",
-            EnableLegacyModules = LegacyModules.IsEnabled(
-                configuration[LegacyModules.ConfigurationKey])
+            AdminDatabase = configuration["PROVISIONING_ADMIN_DATABASE"] ?? "postgres"
         });
 
         services.AddSingleton<IProvisioningConnectionFactory, ProvisioningConnectionFactory>();
@@ -42,6 +40,7 @@ public static class ProvisioningServiceCollectionExtensions
         services.AddSingleton<IProjectQueryRunner, ProjectQueryRunner>();
         services.AddSingleton<IProjectExtensionAdmin, ProjectExtensionAdmin>();
         services.AddSingleton<IProjectDatabaseCoordinator, ProjectDatabaseCoordinator>();
+        services.AddSingleton<IProjectAuthAdmin, NpgsqlProjectAuthAdmin>();
 
         return services;
     }

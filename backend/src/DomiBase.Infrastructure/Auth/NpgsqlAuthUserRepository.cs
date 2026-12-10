@@ -73,6 +73,27 @@ public sealed class NpgsqlAuthUserRepository(RuntimeConnectionFactory connection
         return await ReadUserAsync(reader, cancellationToken);
     }
 
+    public async Task TouchLastSignInAsync(
+        RuntimeProjectContext context,
+        Guid userId,
+        DateTimeOffset signedInAt,
+        CancellationToken cancellationToken = default)
+    {
+        await using var connection = await connections.OpenAsync(context, cancellationToken);
+
+        await using var command = new NpgsqlCommand(
+            """
+            UPDATE auth.users
+            SET last_sign_in_at = @signedInAt, updated_at = @signedInAt
+            WHERE id = @id
+            """,
+            connection);
+        command.Parameters.AddWithValue("signedInAt", signedInAt);
+        command.Parameters.AddWithValue("id", userId);
+
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
     public async Task CreateRefreshTokenAsync(
         RuntimeProjectContext context,
         Guid userId,

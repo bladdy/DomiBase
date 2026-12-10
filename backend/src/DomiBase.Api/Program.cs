@@ -29,6 +29,11 @@ builder.Configuration.AddDomiBaseDotEnv(builder.Environment.ContentRootPath);
 var legacyModulesEnabled = LegacyModules.IsEnabled(
     builder.Configuration[LegacyModules.ConfigurationKey]);
 
+// End-user authentication per project is part of the supported surface. It has its own
+// switch so it can be disabled without touching the retired capabilities.
+var authEnabled = AuthModule.IsEnabled(
+    builder.Configuration[AuthModule.ConfigurationKey]);
+
 builder.Services.AddDomiBaseInfrastructure(builder.Configuration);
 builder.Services.AddDomiBaseProvisioning(builder.Configuration);
 builder.Services.AddDomiBaseProjectCatalog();
@@ -126,8 +131,9 @@ builder.Services.AddCors(options =>
 var app = builder.Build();
 
 app.Logger.LogInformation(
-    "Legacy modules are {LegacyModulesState}.",
-    legacyModulesEnabled ? "enabled" : "disabled");
+    "Legacy modules are {LegacyModulesState}. Auth is {AuthState}.",
+    legacyModulesEnabled ? "enabled" : "disabled",
+    authEnabled ? "enabled" : "disabled");
 
 app.UseMiddleware<ErrorHandlingMiddleware>();
 app.UseCors(RuntimeCorsPolicy);
@@ -144,7 +150,9 @@ app.Use(async (context, next) =>
     var isRuntimeData = context.Request.Path.StartsWithSegments("/rest/v1");
     var isFunctionInvocation = legacyModulesEnabled &&
         context.Request.Path.StartsWithSegments("/functions/v1");
-    if (isRuntimeData || isFunctionInvocation)
+    var isAuthEndpoint = authEnabled &&
+        context.Request.Path.StartsWithSegments("/auth/v1");
+    if (isRuntimeData || isFunctionInvocation || isAuthEndpoint)
     {
         var maxBodyBytes = isFunctionInvocation ? functionOptions.MaxInputBytes : runtimeOptions.MaxBodyBytes;
         var sizeFeature = context.Features.Get<IHttpMaxRequestBodySizeFeature>();
@@ -177,6 +185,7 @@ app.MapSqlQueryControlEndpoints();
 app.MapMigrationControlEndpoints();
 app.MapBackupControlEndpoints();
 app.MapAdminAuthEndpoints();
+app.MapAuthAdminEndpoints(authEnabled);
 app.MapRuntimeEndpoints();
 
 if (legacyModulesEnabled)
@@ -186,15 +195,11 @@ if (legacyModulesEnabled)
     app.MapAuditControlEndpoints();
 
     // Retired runtime surface: end-user auth, storage, functions and realtime.
-    app.MapAuthEndpoints();
-    app.MapStorageControlEndpoints();
-    app.MapStorageRuntimeEndpoints();
-    app.MapFunctionControlEndpoints();
-    app.MapFunctionRuntimeEndpoints();
-    // Limits the HTTP/SSE/WebSocket handshake, not individual WebSocket frames.
-    app.MapHub<DomiBase.Infrastructure.Realtime.RealtimeHub>("/realtime/v1")
-        .RequireRateLimiting("runtime");
+    // (Auth is now controlled by its own flag; when legacy modules were the only
+    // mechanism /auth/v1 was mapped here. Now it respects the dedicated flag.)
 }
+
+app.MapAuthEndpoints(authEnabled);
 
 if (app.Environment.IsDevelopment())
 {

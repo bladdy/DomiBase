@@ -48,8 +48,8 @@ public class ProvisioningLifecycleTests(DomiBaseWebApplicationFactory factory)
             Assert.All(operations, operation =>
                 Assert.Equal(operations[0].CorrelationId, operation.CorrelationId));
 
-            // The retired auth schema is only provisioned while legacy modules are enabled.
-            Assert.Equal(LegacyModulesEnabled, await AuthSchemaExistsAsync(slug));
+            // Auth is part of the supported surface, so every project gets its schema.
+            Assert.True(await AuthSchemaExistsAsync(slug));
         }
         finally
         {
@@ -202,25 +202,13 @@ public class ProvisioningLifecycleTests(DomiBaseWebApplicationFactory factory)
         Status = ProjectStatus.Ready
     };
 
-    private static bool LegacyModulesEnabled =>
-        LegacyModules.IsEnabled(Environment.GetEnvironmentVariable(LegacyModules.ConfigurationKey));
-
-    private static string[] ExpectedProvisioningSteps()
-    {
-        var steps = new List<string>
-        {
-            ProvisioningSteps.Roles,
-            ProvisioningSteps.Database,
-            ProvisioningSteps.DatabasePermissions
-        };
-
-        if (LegacyModulesEnabled)
-        {
-            steps.Add(ProvisioningSteps.AuthSchema);
-        }
-
-        return [.. steps];
-    }
+    private static string[] ExpectedProvisioningSteps() =>
+    [
+        ProvisioningSteps.Roles,
+        ProvisioningSteps.Database,
+        ProvisioningSteps.DatabasePermissions,
+        ProvisioningSteps.AuthSchema
+    ];
 
     private async Task<bool> AuthSchemaExistsAsync(string slug)
     {

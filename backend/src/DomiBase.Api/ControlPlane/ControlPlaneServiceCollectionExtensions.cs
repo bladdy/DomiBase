@@ -1,5 +1,6 @@
 using DomiBase.Application.ApiKeys;
 using DomiBase.Application.Auditing;
+using DomiBase.Application.Auth.Admin;
 using DomiBase.Application.Backups;
 using DomiBase.Application.Data;
 using DomiBase.Application.Extensions;
@@ -44,6 +45,7 @@ public static class ControlPlaneServiceCollectionExtensions
         services.AddScoped<ExtensionService>();
         services.AddScoped<BackupService>();
         services.AddScoped<AuditService>();
+        services.AddScoped<AuthAdminService>();
 
         return services;
     }

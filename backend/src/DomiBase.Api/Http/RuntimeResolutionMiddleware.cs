@@ -14,20 +14,39 @@ public sealed class RuntimeResolutionMiddleware(RequestDelegate next, IConfigura
         "/rest/v1"
     ];
 
+    // End-user auth is part of the supported surface and resolves API keys on its own.
+    private static readonly string[] AuthRuntimePrefixes =
+    [
+        "/auth/v1"
+    ];
+
     // Retired runtime areas. Only resolved while legacy modules are enabled so a disabled
     // route never touches an API key or the control database.
     private static readonly string[] LegacyRuntimePrefixes =
     [
         "/storage/v1",
         "/functions/v1",
-        "/auth/v1",
         "/realtime/v1"
     ];
 
-    private readonly string[] _runtimePrefixes = LegacyModules.IsEnabled(
-        configuration[LegacyModules.ConfigurationKey])
-            ? [.. CoreRuntimePrefixes, .. LegacyRuntimePrefixes]
-            : CoreRuntimePrefixes;
+    private readonly string[] _runtimePrefixes = BuildRuntimePrefixes(configuration);
+
+    private static string[] BuildRuntimePrefixes(IConfiguration configuration)
+    {
+        var prefixes = new List<string>(CoreRuntimePrefixes);
+
+        if (AuthModule.IsEnabled(configuration[AuthModule.ConfigurationKey]))
+        {
+            prefixes.AddRange(AuthRuntimePrefixes);
+        }
+
+        if (LegacyModules.IsEnabled(configuration[LegacyModules.ConfigurationKey]))
+        {
+            prefixes.AddRange(LegacyRuntimePrefixes);
+        }
+
+        return [.. prefixes];
+    }
 
     public async Task InvokeAsync(HttpContext context, IRuntimeProjectResolver resolver)
     {

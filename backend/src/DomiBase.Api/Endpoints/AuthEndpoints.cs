@@ -7,8 +7,14 @@ namespace DomiBase.Api.Endpoints;
 
 public static class AuthEndpoints
 {
-    public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder app)
+    public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder app, bool enabled)
     {
+        if (!enabled)
+        {
+            // When disabled the routes are not mapped at all, so they answer 404.
+            return app;
+        }
+
         var group = app
             .MapGroup("/auth/v1")
             .WithTags("Auth Runtime")

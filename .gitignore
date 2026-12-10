@@ -89,3 +89,8 @@ scripts/dev/.minimal-e2e-state.json
 *.tmp
 *.bak
 *.log
+
+# Local package test dirs
+testpkg/
+packages/client/.npmrc
+.npmrc

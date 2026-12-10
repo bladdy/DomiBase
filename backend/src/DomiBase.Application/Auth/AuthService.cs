@@ -162,13 +162,17 @@ public sealed class AuthService(
 
         var refreshToken = RefreshToken.Generate();
         var familyId = Guid.CreateVersion7();
+        var now = DateTimeOffset.UtcNow;
+
+        // Registration also signs the user in, so both paths stamp the last access.
+        await users.TouchLastSignInAsync(context, user.Id, now, cancellationToken);
 
         await users.CreateRefreshTokenAsync(
             context,
             user.Id,
             familyId,
             RefreshToken.Hash(refreshToken),
-            DateTimeOffset.UtcNow.Add(options.RefreshTokenLifetime),
+            now.Add(options.RefreshTokenLifetime),
             cancellationToken);
 
         return AuthResult.Ok(new AuthSession(

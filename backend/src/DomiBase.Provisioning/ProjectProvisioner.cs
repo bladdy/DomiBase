@@ -18,7 +18,6 @@ namespace DomiBase.Provisioning;
 /// </summary>
 public sealed class ProjectProvisioner(
     IProvisioningConnectionFactory connectionFactory,
-    ProvisioningOptions options,
     ILogger<ProjectProvisioner> logger) : IProjectProvisioner
 {
     private static readonly TimeSpan CommandTimeout = TimeSpan.FromSeconds(30);
@@ -110,27 +109,17 @@ public sealed class ProjectProvisioner(
                     sink,
                     cancellationToken);
 
-                if (options.EnableLegacyModules)
-                {
-                    await RunStepAsync(
-                        ProvisioningSteps.AuthSchema,
-                        () => ApplyAuthSchemaAsync(
-                            names.DatabaseName,
-                            names.OwnerRole,
-                            names.RuntimeRole,
-                            cancellationToken),
-                        steps,
-                        sink,
-                        cancellationToken);
-                }
-                else
-                {
-                    // Auth of end users is retired: new projects no longer get the auth schema.
-                    // The anon/authenticated roles above remain because RLS policies use them.
-                    logger.LogInformation(
-                        "Skipped the retired auth schema for project {Slug} (legacy modules disabled).",
-                        project.Slug);
-                }
+                // Auth is part of the supported surface: every project gets the schema.
+                await RunStepAsync(
+                    ProvisioningSteps.AuthSchema,
+                    () => ApplyAuthSchemaAsync(
+                        names.DatabaseName,
+                        names.OwnerRole,
+                        names.RuntimeRole,
+                        cancellationToken),
+                    steps,
+                    sink,
+                    cancellationToken);
 
                 logger.LogInformation(
                     "Provisioned project {Slug} (database {DatabaseName}).",
@@ -483,6 +472,8 @@ public sealed class ProjectProvisioner(
 
         const string schemaSql = """
             CREATE SCHEMA IF NOT EXISTS auth;
+
+            -- End users of the project. Never reachable through /rest/v1.
             CREATE TABLE IF NOT EXISTS auth.users (
                 id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
                 email text NOT NULL,
@@ -490,7 +481,17 @@ public sealed class ProjectProvisioner(
                 created_at timestamptz NOT NULL DEFAULT now(),
                 disabled_at timestamptz
             );
+            ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS display_name text;
+            ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS phone text;
+            ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS email_verified_at timestamptz;
+            ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS last_sign_in_at timestamptz;
+            ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS banned_until timestamptz;
+            ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS raw_user_meta_data jsonb NOT NULL DEFAULT '{}'::jsonb;
+            ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS raw_app_meta_data jsonb NOT NULL DEFAULT '{}'::jsonb;
+            ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
             CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower_key ON auth.users (lower(email));
+
+            -- Rotating refresh tokens. One row per issued refresh token.
             CREATE TABLE IF NOT EXISTS auth.refresh_tokens (
                 id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
                 user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
@@ -501,8 +502,130 @@ public sealed class ProjectProvisioner(
                 consumed_at timestamptz,
                 revoked_at timestamptz
             );
+            ALTER TABLE auth.refresh_tokens ADD COLUMN IF NOT EXISTS user_agent text;
+            ALTER TABLE auth.refresh_tokens ADD COLUMN IF NOT EXISTS ip text;
+            ALTER TABLE auth.refresh_tokens ADD COLUMN IF NOT EXISTS last_used_at timestamptz;
             CREATE INDEX IF NOT EXISTS refresh_tokens_user_idx ON auth.refresh_tokens (user_id);
             CREATE INDEX IF NOT EXISTS refresh_tokens_family_idx ON auth.refresh_tokens (family_id);
+            CREATE INDEX IF NOT EXISTS refresh_tokens_active_idx
+                ON auth.refresh_tokens (user_id)
+                WHERE consumed_at IS NULL AND revoked_at IS NULL;
+
+            -- Role-Based Access Control tables
+            CREATE TABLE IF NOT EXISTS auth.roles (
+                id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+                name text NOT NULL UNIQUE,
+                description text,
+                created_at timestamptz NOT NULL DEFAULT now()
+            );
+
+            CREATE TABLE IF NOT EXISTS auth.permissions (
+                id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+                name text NOT NULL UNIQUE,
+                resource text NOT NULL,
+                action text NOT NULL,
+                description text,
+                created_at timestamptz NOT NULL DEFAULT now()
+            );
+
+            CREATE TABLE IF NOT EXISTS auth.user_roles (
+                user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+                role_id uuid NOT NULL REFERENCES auth.roles(id) ON DELETE CASCADE,
+                assigned_at timestamptz NOT NULL DEFAULT now(),
+                PRIMARY KEY (user_id, role_id)
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS user_roles_unique ON auth.user_roles (user_id, role_id);
+
+            CREATE TABLE IF NOT EXISTS auth.role_permissions (
+                role_id uuid NOT NULL REFERENCES auth.roles(id) ON DELETE CASCADE,
+                permission_id uuid NOT NULL REFERENCES auth.permissions(id) ON DELETE CASCADE,
+                granted_at timestamptz NOT NULL DEFAULT now(),
+                PRIMARY KEY (role_id, permission_id)
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS role_permissions_unique
+                ON auth.role_permissions (role_id, permission_id);
+
+            -- Token and session tracking
+            CREATE TABLE IF NOT EXISTS auth.tokens (
+                id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+                user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+                token_family uuid NOT NULL,
+                issued_at timestamptz NOT NULL DEFAULT now(),
+                expires_at timestamptz NOT NULL,
+                revoked_at timestamptz
+            );
+
+            -- Invitation workflow
+            CREATE TABLE IF NOT EXISTS auth.invitations (
+                id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+                email text NOT NULL,
+                role_id uuid REFERENCES auth.roles(id),
+                status text NOT NULL DEFAULT 'pending',
+                created_at timestamptz NOT NULL DEFAULT now(),
+                expires_at timestamptz NOT NULL,
+                invited_by uuid REFERENCES auth.users(id)
+            );
+
+            -- Authentication audit events
+            CREATE TABLE IF NOT EXISTS auth.audit_events (
+                id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+                user_id uuid REFERENCES auth.users(id),
+                action text NOT NULL,
+                details text,
+                created_at timestamptz NOT NULL DEFAULT now()
+            );
+            CREATE INDEX IF NOT EXISTS audit_events_created_idx ON auth.audit_events (created_at DESC);
+            CREATE INDEX IF NOT EXISTS audit_events_user_idx ON auth.audit_events (user_id);
+
+            -- Email delivery tracking
+            CREATE TABLE IF NOT EXISTS auth.email_delivery (
+                id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+                recipient text NOT NULL,
+                template text NOT NULL,
+                status text NOT NULL DEFAULT 'pending',
+                sent_at timestamptz,
+                retry_count integer NOT NULL DEFAULT 0,
+                created_at timestamptz NOT NULL DEFAULT now()
+            );
+
+            -- Project auth settings. Single row enforced by the primary key + check.
+            CREATE TABLE IF NOT EXISTS auth.settings (
+                id smallint PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+                allow_signups boolean NOT NULL DEFAULT true,
+                require_email_confirmation boolean NOT NULL DEFAULT false,
+                password_min_length integer NOT NULL DEFAULT 8,
+                access_token_lifetime_minutes integer NOT NULL DEFAULT 15,
+                refresh_token_lifetime_days integer NOT NULL DEFAULT 7,
+                site_url text,
+                redirect_urls text[] NOT NULL DEFAULT '{}'::text[],
+                updated_at timestamptz NOT NULL DEFAULT now()
+            );
+            INSERT INTO auth.settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
+
+            -- Editable email templates. Sending them is a later phase; the content is
+            -- configurable now so the panel can manage it.
+            CREATE TABLE IF NOT EXISTS auth.email_templates (
+                key text PRIMARY KEY,
+                subject text NOT NULL,
+                html_body text NOT NULL,
+                text_body text,
+                enabled boolean NOT NULL DEFAULT true,
+                updated_at timestamptz NOT NULL DEFAULT now()
+            );
+            INSERT INTO auth.email_templates (key, subject, html_body, text_body) VALUES
+                ('confirmation', 'Confirma tu correo',
+                 '<p>Hola, confirma tu correo con este enlace: {{ .ConfirmationURL }}</p>',
+                 'Confirma tu correo: {{ .ConfirmationURL }}'),
+                ('recovery', 'Restablece tu contraseña',
+                 '<p>Restablece tu contraseña con este enlace: {{ .RecoveryURL }}</p>',
+                 'Restablece tu contraseña: {{ .RecoveryURL }}'),
+                ('invitation', 'Te han invitado',
+                 '<p>Te han invitado a un proyecto. Acepta la invitación: {{ .InvitationURL }}</p>',
+                 'Acepta la invitación: {{ .InvitationURL }}'),
+                ('magic_link', 'Tu enlace de acceso',
+                 '<p>Accede con este enlace: {{ .MagicLinkURL }}</p>',
+                 'Accede con este enlace: {{ .MagicLinkURL }}')
+            ON CONFLICT (key) DO NOTHING;
             """;
 
         await ExecuteAsync(projectConnection, schemaSql, cancellationToken);
@@ -517,6 +640,17 @@ public sealed class ProjectProvisioner(
         await ExecuteAsync(
             projectConnection,
             $"GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA auth TO {Quote(runtimeRole)}",
+            cancellationToken);
+
+        // End-user roles have limited DML access; admin operations are server-only
+        await ExecuteAsync(
+            projectConnection,
+            $"GRANT SELECT ON auth.roles TO {Quote(runtimeRole)}",
+            cancellationToken);
+
+        await ExecuteAsync(
+            projectConnection,
+            $"GRANT SELECT, INSERT, UPDATE ON auth.permissions TO {Quote(runtimeRole)}",
             cancellationToken);
     }
 

@@ -2,6 +2,12 @@
 
 **Fecha:** 2026-11-19  
 **Alcance:** auditoría solo lectura de lo que el propietario puede hacer hoy en `frontend/admin` y `examples/astro-example`. No modifica código, contratos ni servicios.  
+
+> **Actualización 2026-12-09.** Este documento refleja el estado del 2026-11-19 y se
+> conserva como registro histórico. Desde entonces el panel añade **Autenticación por
+> proyecto** (`DOMIBASE_ENABLE_AUTH`) y las pestañas **SQL** y **Base de datos**
+> (catálogo, migraciones y backups), ya soportadas. Estado vigente en
+> `docs/implementation/scope-matrix.md` y `docs/implementation/auth-06-admin.md`.  
 **Fuentes inspeccionadas:** `frontend/admin/src/App.tsx`, componentes bajo `frontend/admin/src/components/`, `frontend/admin/src/lib/control-client.ts`, `packages/client/src/index.ts` y páginas de `examples/astro-example/src/pages/`.
 
 ## 1. Superficie disponible

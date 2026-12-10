@@ -237,7 +237,7 @@ cmd /c npm install
 cmd /c npm run dev        # http://127.0.0.1:5190
 ```
 
-Introduce `DOMIBASE_ADMIN_USERNAME` y `DOMIBASE_ADMIN_PASSWORD` del `.env` local. `POST /admin/v1/login` devuelve una sesión `dbsess_` caducable guardada únicamente en `sessionStorage`; `DOMIBASE_ADMIN_TOKEN` queda reservado a servicios/tests. Vite proxya `/api` y `/admin` a `http://127.0.0.1:5080` (el login está en `/admin/v1/login`); para cambiar el destino usa `CONTROL_API_TARGET` en `frontend/admin/.env.local` (no versionado). El panel tiene solo **Proyectos** (crear, abrir, editar cupo, eliminar) y, dentro de proyecto, **Resumen**, **Table Editor** y **Conexión**. Detalle en `frontend/admin/README.md` y `docs/implementation/admin-minimal-scope.md`.
+Introduce `DOMIBASE_ADMIN_USERNAME` y `DOMIBASE_ADMIN_PASSWORD` del `.env` local. `POST /admin/v1/login` devuelve una sesión `dbsess_` caducable guardada únicamente en `sessionStorage`; `DOMIBASE_ADMIN_TOKEN` queda reservado a servicios/tests. Vite proxya `/api` y `/admin` a `http://127.0.0.1:5080` (el login está en `/admin/v1/login`); para cambiar el destino usa `CONTROL_API_TARGET` en `frontend/admin/.env.local` (no versionado). El panel tiene **Proyectos** (crear, abrir, editar cupo, eliminar) y, dentro de proyecto, **Resumen**, **Table Editor**, **Autenticación**, **SQL**, **Base de datos** y **Conexión**. Detalle en `frontend/admin/README.md`, `docs/implementation/scope-matrix.md` y `docs/implementation/auth-06-admin.md`.
 
 ### Verificación E2E del alcance mínimo
 

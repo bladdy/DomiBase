@@ -8,15 +8,20 @@ Decisión validada el 2026-11-18. Este documento sustituye a `admin-panel-plan.m
 > (usuarios, sesiones, roles/permisos, configuración y auditoría) con su propio flag
 > `DOMIBASE_ENABLE_AUTH` (por defecto `true`), además de las pestañas **SQL** y
 > **Base de datos** (catálogo PostgreSQL, migraciones y backups), que están soportadas y
-> siempre mapeadas. `DOMIBASE_ENABLE_LEGACY_MODULES` solo gobierna Storage, Functions,
+> siempre mapeadas. `DOMIBASE_ENABLE_LEGACY_MODULES` solo gobierna Functions,
 > Realtime, Extensiones y Auditoría global. Detalle en `scope-matrix.md` y
 > `auth-06-admin.md`.
+>
+> **Actualización 2026-12-10.** Storage pasa a superficie soportada con la pestaña
+> **Almacenamiento** (buckets y objetos vía Control API) y su propio flag
+> `DOMIBASE_ENABLE_STORAGE` (por defecto apagado; exige `STORAGE_SIGNING_KEY` fuerte).
+> El SDK lo expone como `db.storage` desde `0.2.0`.
 
 ## Objetivo
 
 Reducir DomiBase a una herramienta privada y comprensible:
 
-`Login → Proyectos → PostgreSQL → Tablas/campos/registros → Autenticación → SQL/Catálogo → Conexión → SDK`
+`Login → Proyectos → PostgreSQL → Tablas/campos/registros → Autenticación → SQL/Catálogo → Almacenamiento → Conexión → SDK`
 
 Se conservan Control Plane, Runtime Plane, provisioning, RLS y el SDK funcional. No se reescribe la arquitectura.
 
@@ -25,10 +30,10 @@ Se conservan Control Plane, Runtime Plane, provisioning, RLS y el SDK funcional.
 1. **Login:** `POST /admin/v1/login` con `DOMIBASE_ADMIN_USERNAME` / `DOMIBASE_ADMIN_PASSWORD`. Devuelve una sesión `dbsess_` HMAC-SHA-256 con caducidad configurable. Rate limit `admin-login` de 10 intentos/minuto/IP. La sesión se guarda solo en `sessionStorage`.
 2. **Token de servicio:** `DOMIBASE_ADMIN_TOKEN` sigue existiendo para automatizaciones y tests, pero el panel no lo usa ni lo solicita.
 3. **Navegación global:** solo Proyectos (crear, abrir, editar cupo, eliminar).
-4. **Navegación de proyecto:** Resumen, Table Editor, Autenticación, SQL, Base de datos, Conexión y Volver a proyectos.
+4. **Navegación de proyecto:** Resumen, Table Editor, Autenticación, SQL, Base de datos, Conexión, Almacenamiento y Volver a proyectos.
 5. **Table Editor:** usa la Control API para DDL tipado y para escrituras de filas; nunca expone la API key pública al navegador ni acepta SQL libre. Las políticas RLS se limitan a `anon_select` / `anon_insert` con expresión fija `true`.
 6. **Conexión:** muestra URL de la API, clave pública, metadatos PostgreSQL no secretos, configuración JSON y ejemplo del SDK. La clave completa se muestra solo al crearla o rotarla.
-7. **SDK:** el código de Auth/Storage/Realtime/Functions permanece en el repositorio por razones históricas, pero no está en `src/index.ts` ni en la documentación soportada.
+7. **SDK:** el código de Auth/Realtime/Functions permanece en el repositorio por razones históricas, pero no está en `src/index.ts` ni en la documentación soportada. Storage sí forma parte de la superficie pública (`db.storage`) desde `0.2.0`.
 8. **Borrado:** tablas, columnas y proyectos requieren confirmación; el borrado de proyecto exige además escribir el slug exacto.
 9. **Tipos PostgreSQL:** allowlist ampliada con enteros, `bigint`, `bytea`, `inet`, `interval`, etc.; `IDENTITY` solo sobre tipos enteros y sin `DEFAULT`.
 
@@ -38,8 +43,12 @@ Ocultar la UI no era suficiente: el host seguía registrando las rutas retiradas
 superficie se aplica en el servidor:
 
 - `DOMIBASE_ENABLE_LEGACY_MODULES=false` por defecto.
-- Con el flag apagado, Storage, Functions, Realtime, Extensiones y Auditoría global **no se
+- Con el flag apagado, Functions, Realtime, Extensiones y Auditoría global **no se
   mapean** y responden `404`.
+- Storage tiene su propio flag `DOMIBASE_ENABLE_STORAGE` (apagado por defecto): mapea los
+  buckets/objetos de la Control Plane y `/storage/v1`. Con el flag activo, una
+  `STORAGE_SIGNING_KEY` ausente o placeholder impide arrancar. La pestaña del panel
+  muestra un aviso accionable cuando el servidor lo tiene apagado (404).
 - Auth tiene su propio flag `DOMIBASE_ENABLE_AUTH` (por defecto `true`): mapea
   `/auth/v1` y `/api/v1/projects/{id}/auth/...`. Con `false` responden `404` y el esquema
   `auth` ya provisionado se conserva.
@@ -118,18 +127,28 @@ Backend añadido para el editor:
 
 | Comando | Resultado |
 | --- | --- |
-| `dotnet test backend/tests/DomiBase.UnitTests` | 321 passed |
-| `dotnet test backend/tests/DomiBase.IntegrationTests --filter "Category!=Legacy"` | 82 passed |
+| `dotnet test backend/tests/DomiBase.UnitTests` | 332 passed |
+| `dotnet test backend/tests/DomiBase.IntegrationTests --filter "Category!=Legacy"` | 109 passed, 1 failed preexistente (`SecretKeyringRotationTests`; en HEAD ni compila por un typo corregido sin commitear) |
 | `dotnet test backend/tests/DomiBase.SecurityTests --filter "Category!=Legacy"` | 20 passed |
-| `npm test --prefix frontend/admin` | 76 passed (incluye cabeceras anti-framing) |
+| `npm test --prefix frontend/admin` | 79 passed (incluye cabeceras anti-framing) |
 | `npm run check --prefix frontend/admin` | sin errores |
 | `npm run build --prefix frontend/admin` | build con CSP |
-| `npm test --prefix packages/client` | 50 passed |
+| `npm test --prefix packages/client` | 64 passed |
 | `npm run check --prefix examples/astro-example` | sin errores (reparado el `domibase.ts` duplicado y el `catch` repetido) |
 | `npm run build --prefix examples/astro-example` | build SSR `standalone` correcto |
 
 Los tests de las capacidades retiradas siguen ejecutándose en una pasada separada con
-`DOMIBASE_ENABLE_LEGACY_MODULES=true`; sus cifras no forman parte de esta tabla.
+`DOMIBASE_ENABLE_LEGACY_MODULES=true`; sus cifras no forman parte de esta tabla (Functions
+y Realtime acumulan fallos preexistentes: sus endpoints nunca se mapearon en el host).
+Los de Storage forman parte de la superficie soportada (su fixture activa
+`DOMIBASE_ENABLE_STORAGE=true`) y ya están incluidos en las cifras de integración.
+
+Verificación E2E de Storage (2026-12-10, API nueva en `:5081` + PostgreSQL real, sin
+tocar el stack Docker en `:5080/:5190`): login → proyecto `aislamiento-demo` → crear
+bucket privado → subir objeto → listar → descargar idéntico → URL firmada → borrar
+objeto (404) → borrar bucket. Panel en Vite (`:5199`) sirviendo y proxificando a la API
+nueva. El clicado en navegador contra el stack Docker requiere reconstruir las imágenes
+`domibase-api`/`domibase-admin` con estos cambios.
 
 ## Cabeceras y despliegue
 

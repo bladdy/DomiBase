@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AuthSection } from "./components/AuthSection";
+import { BucketsSection } from "./components/BucketsSection";
 import { BrandMark } from "./components/BrandMark";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { ConnectionSection } from "./components/ConnectionSection";
@@ -25,18 +26,20 @@ const sectionTitles: Record<SectionId, string> = {
   overview: "Resumen",
   tables: "Table Editor",
   auth: "Autenticación",
-  sql: "SQL",
+  sql: "Editor SQL",
   database: "Base de datos",
-  connection: "Conexión"
+  connection: "Conexión",
+  storage: "Almacenamiento"
 };
 
 const projectTabs: readonly TabItem[] = [
   { id: "overview", label: "Resumen", count: 0 },
   { id: "tables", label: "Table Editor", count: 0 },
   { id: "auth", label: "Autenticación", count: 0 },
-  { id: "sql", label: "SQL", count: 0 },
+  { id: "sql", label: "Editor SQL", count: 0 },
   { id: "database", label: "Base de datos", count: 0 },
-  { id: "connection", label: "Conexión", count: 0 }
+  { id: "connection", label: "Conexión", count: 0 },
+  { id: "storage", label: "Almacenamiento", count: 0 }
 ];
 
 function isAuthFailure(error: unknown): boolean {
@@ -401,6 +404,12 @@ export default function App() {
                     keys={keys}
                     onKeysChanged={() => void handleChanged()}
                   />
+                </div>
+              </div>
+
+              <div role="tabpanel" id="panel-storage" aria-labelledby="tab-storage" hidden={section !== "storage"}>
+                <div className={`leaf${section === "storage" ? " leaf--enter" : ""}`}>
+                  <BucketsSection key={selectedProjectId ?? "none"} client={client} project={selectedProject} />
                 </div>
               </div>
             </main>

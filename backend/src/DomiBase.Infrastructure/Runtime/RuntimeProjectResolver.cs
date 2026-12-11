@@ -88,6 +88,25 @@ public sealed class RuntimeProjectResolver(
             : BuildContext(project, Guid.Empty);
     }
 
+    public async Task<RuntimeResolveResult> ResolveForProjectSlugAsync(
+        string slug,
+        CancellationToken cancellationToken = default)
+    {
+        var normalized = slug.Trim().ToLowerInvariant();
+        if (normalized.Length == 0)
+        {
+            return RuntimeResolveResult.NotFound();
+        }
+
+        var project = await db.Projects
+            .AsNoTracking()
+            .FirstOrDefaultAsync(p => p.Slug == normalized, cancellationToken);
+
+        return project is null
+            ? RuntimeResolveResult.NotFound()
+            : BuildContext(project, Guid.Empty);
+    }
+
     private RuntimeResolveResult BuildContext(Project project, Guid apiKeyId)
     {
         if (project.Status != ProjectStatus.Ready)

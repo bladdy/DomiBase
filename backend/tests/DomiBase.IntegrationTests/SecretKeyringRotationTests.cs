@@ -14,7 +14,7 @@ namespace DomiBase.IntegrationTests;
 /// already encrypted runtime credentials usable, while new keys use the new pepper.
 /// </summary>
 public class SecretKeyringRotationTests(DomiBaseWebApplicationFactory factory)
-    : IClassFixture<DomibaseWebApplicationFactory>
+    : IClassFixture<DomiBaseWebApplicationFactory>
 {
     [Fact]
     public async Task RotatedPepperAndAesKey_KeepExistingKeysAndCredentialsWorking()

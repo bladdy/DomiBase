@@ -85,10 +85,14 @@ Error:
 
 ## Superficie retirada
 
-Por defecto (`DOMIBASE_ENABLE_LEGACY_MODULES=false`) el host no mapea `/auth/v1`, `/storage/v1`,
+Por defecto (`DOMIBASE_ENABLE_LEGACY_MODULES=false`) el host no mapea `/auth/v1`,
 `/functions/v1`, `/realtime/v1`, `/api/v1/audit`, `/api/v1/projects/{id}/sql/query`,
 `/migrations`, `/extensions` ni `/backups`: responden `404` sin resolver la API key ni tocar la
-base de control. Matriz completa en `docs/implementation/scope-matrix.md`.
+base de control. `/storage/v1` y los buckets de Control responden `404` salvo con
+`DOMIBASE_ENABLE_STORAGE=true` (interruptor propio). Con ese flag activo existe además una ruta
+de **solo lectura por slug**, `GET /{projectSlug}/storage/v1/{bucket}/{*path}`, que sirve un
+objeto sin `apikey` **solo si el bucket es público** (en uno privado responde `404`, sin revelar
+su existencia); no lista ni escribe nada. Matriz completa en `docs/implementation/scope-matrix.md`.
 
 ## Vista previa administrativa (Control Plane; no Runtime)
 

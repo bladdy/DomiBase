@@ -23,8 +23,8 @@ var builder = WebApplication.CreateBuilder(args);
 // Real environment variables and appsettings always win.
 builder.Configuration.AddDomiBaseDotEnv(builder.Environment.ContentRootPath);
 
-// Retired capabilities (Auth, Storage, Functions, Realtime, SQL, migrations, extensions,
-// backups, audit) stay in the codebase but are not part of the supported product.
+// Retired capabilities (Functions, Realtime, extensions, global audit) stay in the
+// codebase but are not part of the supported product.
 // Disabled by default: when off, their routes are never mapped and answer 404.
 var legacyModulesEnabled = LegacyModules.IsEnabled(
     builder.Configuration[LegacyModules.ConfigurationKey]);
@@ -33,6 +33,11 @@ var legacyModulesEnabled = LegacyModules.IsEnabled(
 // switch so it can be disabled without touching the retired capabilities.
 var authEnabled = AuthModule.IsEnabled(
     builder.Configuration[AuthModule.ConfigurationKey]);
+
+// Storage is a supported surface with its own opt-in switch, independent of the
+// legacy flag. Disabled by default: neither the Control nor the Runtime routes map.
+var storageEnabled = StorageModule.IsEnabled(
+    builder.Configuration[StorageModule.ConfigurationKey]);
 
 builder.Services.AddDomiBaseInfrastructure(builder.Configuration);
 builder.Services.AddDomiBaseProvisioning(builder.Configuration);
@@ -131,9 +136,10 @@ builder.Services.AddCors(options =>
 var app = builder.Build();
 
 app.Logger.LogInformation(
-    "Legacy modules are {LegacyModulesState}. Auth is {AuthState}.",
+    "Legacy modules are {LegacyModulesState}. Auth is {AuthState}. Storage is {StorageState}.",
     legacyModulesEnabled ? "enabled" : "disabled",
-    authEnabled ? "enabled" : "disabled");
+    authEnabled ? "enabled" : "disabled",
+    storageEnabled ? "enabled" : "disabled");
 
 app.UseMiddleware<ErrorHandlingMiddleware>();
 app.UseCors(RuntimeCorsPolicy);
@@ -194,12 +200,13 @@ if (legacyModulesEnabled)
     app.MapExtensionControlEndpoints();
     app.MapAuditControlEndpoints();
 
-    // Retired runtime surface: end-user auth, storage, functions and realtime.
-    // (Auth is now controlled by its own flag; when legacy modules were the only
-    // mechanism /auth/v1 was mapped here. Now it respects the dedicated flag.)
+    // Retired runtime surface: functions and realtime. Auth and Storage each
+    // respect their own dedicated flag below.
 }
 
 app.MapAuthEndpoints(authEnabled);
+app.MapStorageControlEndpoints(storageEnabled);
+app.MapStorageRuntimeEndpoints(storageEnabled);
 
 if (app.Environment.IsDevelopment())
 {

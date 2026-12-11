@@ -13,18 +13,34 @@ namespace DomiBase.Api.Endpoints;
 /// </summary>
 public static class StorageRuntimeEndpoints
 {
-    public static IEndpointRouteBuilder MapStorageRuntimeEndpoints(this IEndpointRouteBuilder app)
+    public static IEndpointRouteBuilder MapStorageRuntimeEndpoints(this IEndpointRouteBuilder app, bool enabled)
     {
+        if (!enabled)
+        {
+            // When disabled the routes are not mapped at all, so they answer 404.
+            return app;
+        }
+
         var group = app
             .MapGroup("/storage/v1/{bucket}")
             .WithTags("Storage Runtime")
             .RequireRateLimiting("runtime");
 
         group.MapGet("", ListAsync);
+        // Literal segment wins over the upload catch-all below; a root object
+        // named exactly "move" is therefore reserved (like "signed").
+        group.MapPost("/move", MoveAsync);
         group.MapPost("/{*path}", UploadAsync);
         group.MapGet("/{*path}", DownloadAsync);
         group.MapDelete("/{*path}", DeleteAsync);
         group.MapPost("/signed/{*path}", CreateSignedUrlAsync);
+
+        // Read-only public viewing by project slug: no API key needed, but only
+        // public buckets are served (private ones answer 404). Writes stay on the
+        // apikey + authenticated routes above, untouched.
+        app.MapGet("/{projectSlug}/storage/v1/{bucket}/{*path}", PublicDownloadBySlugAsync)
+            .WithTags("Storage Runtime")
+            .RequireRateLimiting("runtime");
 
         return app;
     }
@@ -87,6 +103,7 @@ public static class StorageRuntimeEndpoints
         string path,
         long? expires,
         string? signature,
+        string? project,
         HttpContext http,
         IRuntimeProjectResolver resolver,
         IAuthSigningKeyService signingKeys,
@@ -94,24 +111,57 @@ public static class StorageRuntimeEndpoints
         StorageService storage,
         CancellationToken cancellationToken)
     {
-        var context = await RuntimeRequestContext.RequireContextAsync(http, resolver, cancellationToken);
-
         // A signed URL carries its own authorization; otherwise derive identity from the bearer token.
         var hasSignature = !string.IsNullOrWhiteSpace(signature) || expires.HasValue;
-        if (hasSignature)
+        if (hasSignature && (!expires.HasValue || string.IsNullOrWhiteSpace(signature)))
         {
-            if (!expires.HasValue || string.IsNullOrWhiteSpace(signature))
-            {
-                return ApiError.Create(
-                    StatusCodes.Status400BadRequest,
-                    "INVALID_SIGNATURE",
-                    "Both 'expires' and 'signature' are required.");
-            }
+            return ApiError.Create(
+                StatusCodes.Status400BadRequest,
+                "INVALID_SIGNATURE",
+                "Both 'expires' and 'signature' are required.");
+        }
 
-            var validation = storage.ValidateSignedUrl(context.ProjectId, bucket, path, expires.Value, signature);
+        RuntimeProjectContext context;
+
+        // Self-contained signed URLs (issued with &project=) must open without an
+        // API key, e.g. directly in a browser. The project id is part of the HMAC
+        // payload, so tampering with it breaks the signature. When the caller does
+        // send an API key, that key's project stays authoritative (cross-project
+        // misuse is still rejected against the resolved context).
+        var suppliedApiKey = RuntimeResolutionMiddleware.ReadApiKey(http);
+        var signedProjectId = hasSignature &&
+            string.IsNullOrWhiteSpace(suppliedApiKey) &&
+            Guid.TryParse(project, out var parsedProjectId)
+                ? parsedProjectId
+                : (Guid?)null;
+
+        if (signedProjectId is not null)
+        {
+            var validation = storage.ValidateSignedUrl(signedProjectId.Value, bucket, path, expires!.Value, signature!);
             if (!validation.Succeeded)
             {
                 return MapError(validation);
+            }
+
+            var resolved = await resolver.ResolveForProjectAsync(signedProjectId.Value, cancellationToken);
+            if (resolved.Status != RuntimeResolveStatus.Success || resolved.Context is null)
+            {
+                return MapResolveFailure(resolved.Status);
+            }
+
+            context = resolved.Context;
+        }
+        else
+        {
+            context = await RuntimeRequestContext.RequireContextAsync(http, resolver, cancellationToken);
+
+            if (hasSignature)
+            {
+                var validation = storage.ValidateSignedUrl(context.ProjectId, bucket, path, expires!.Value, signature!);
+                if (!validation.Succeeded)
+                {
+                    return MapError(validation);
+                }
             }
         }
 
@@ -134,6 +184,62 @@ public static class StorageRuntimeEndpoints
             contentType: obj.ContentType ?? "application/octet-stream",
             fileDownloadName: Path.GetFileName(path),
             lastModified: obj.UpdatedAt.UtcDateTime);
+    }
+
+    private static async Task<IResult> PublicDownloadBySlugAsync(
+        string projectSlug,
+        string bucket,
+        string path,
+        IRuntimeProjectResolver resolver,
+        StorageService storage,
+        CancellationToken cancellationToken)
+    {
+        var resolved = await resolver.ResolveForProjectSlugAsync(projectSlug, cancellationToken);
+        if (resolved.Status != RuntimeResolveStatus.Success || resolved.Context is null)
+        {
+            return MapResolveFailure(resolved.Status);
+        }
+
+        var result = await storage.DownloadAsync(
+            resolved.Context.ProjectId, bucket, path, isAuthenticated: false, cancellationToken);
+        if (!result.Succeeded || result.Value is null)
+        {
+            // Do not leak whether a private bucket exists on this unauthenticated route.
+            return result.Code == "FORBIDDEN"
+                ? ApiError.Create(StatusCodes.Status404NotFound, "OBJECT_NOT_FOUND", "Object not found.")
+                : MapError(result);
+        }
+
+        var obj = result.Object!;
+        return Results.File(
+            result.Value,
+            contentType: obj.ContentType ?? "application/octet-stream",
+            fileDownloadName: Path.GetFileName(path),
+            lastModified: obj.UpdatedAt.UtcDateTime);
+    }
+
+    private static async Task<IResult> MoveAsync(
+        string bucket,
+        MoveObjectRequest request,
+        HttpContext http,
+        IRuntimeProjectResolver resolver,
+        IAuthSigningKeyService signingKeys,
+        IAccessTokenService accessTokens,
+        StorageService storage,
+        CancellationToken cancellationToken)
+    {
+        var context = await RuntimeRequestContext.RequireContextAsync(http, resolver, cancellationToken);
+        var user = await ResolveUserAsync(http, context, signingKeys, accessTokens, cancellationToken);
+
+        var result = await storage.MoveAsync(
+            context.ProjectId,
+            bucket,
+            request.From,
+            request.To,
+            request.Overwrite ?? false,
+            user is not null,
+            cancellationToken);
+        return MapResult(result, obj => Results.Json(new { data = ObjectResponse.From(obj) }));
     }
 
     private static async Task<IResult> DeleteAsync(
@@ -241,11 +347,22 @@ public static class StorageRuntimeEndpoints
         return onSuccess(result.Value);
     }
 
+    private static IResult MapResolveFailure(RuntimeResolveStatus status) => status switch
+    {
+        RuntimeResolveStatus.ProjectNotFound => ApiError.Create(
+            StatusCodes.Status404NotFound, "PROJECT_NOT_FOUND", "The project was not found."),
+        RuntimeResolveStatus.ProjectNotReady => ApiError.Create(
+            StatusCodes.Status403Forbidden, "PROJECT_NOT_READY", "The project is not ready to serve data requests."),
+        _ => ApiError.Create(
+            StatusCodes.Status503ServiceUnavailable, "PROJECT_UNAVAILABLE", "The project is temporarily unavailable.")
+    };
+
     private static IResult MapError<T>(StorageResult<T> result)
     {
         var status = result.Code switch
         {
             "BUCKET_NOT_FOUND" or "OBJECT_NOT_FOUND" => StatusCodes.Status404NotFound,
+            "OBJECT_ALREADY_EXISTS" => StatusCodes.Status409Conflict,
             "FORBIDDEN" => StatusCodes.Status403Forbidden,
             "OBJECT_TOO_LARGE" => StatusCodes.Status413PayloadTooLarge,
             "SIGNED_URL_EXPIRED" => StatusCodes.Status410Gone,

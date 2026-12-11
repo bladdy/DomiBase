@@ -1166,4 +1166,107 @@ describe("ControlClient authentication administration", () => {
       client.createAuthUser(project.id, { email: "ana@example.test", password: "Sup3r-Secret" })
     ).rejects.toMatchObject({ code: "CONFLICT", status: 409 });
   });
+
+  it("manages storage buckets and objects on the control routes", async () => {
+    const bucket = {
+      id: "33333333-3333-7333-8333-333333333333",
+      name: "documentos",
+      publicAccess: false,
+      createdAt: "2026-12-01T09:00:00Z"
+    };
+    const storageObject = {
+      id: "44444444-4444-7444-8444-444444444444",
+      path: "notas/hola.txt",
+      contentType: "text/plain",
+      size: 5,
+      etag: "abc123",
+      createdAt: "2026-12-01T09:01:00Z"
+    };
+
+    const create = clientFor(jsonResponse(bucket, 201));
+    await expect(
+      create.client.createBucket(project.id, { name: "documentos", publicAccess: false })
+    ).resolves.toEqual(bucket);
+    expect(create.spy.mock.calls[0]?.[0]).toBe(`/api/v1/projects/${project.id}/buckets`);
+    expect(create.spy.mock.calls[0]?.[1]?.method).toBe("POST");
+    expect(create.spy.mock.calls[0]?.[1]?.body).toBe(
+      JSON.stringify({ name: "documentos", publicAccess: false })
+    );
+
+    const list = clientFor(jsonResponse([storageObject]));
+    await expect(
+      list.client.listObjects(project.id, bucket.id, "notas/")
+    ).resolves.toEqual([storageObject]);
+    const listUrl = new URL(list.spy.mock.calls[0]?.[0] as string, "http://localhost");
+    expect(listUrl.pathname).toBe(
+      `/api/v1/projects/${project.id}/buckets/${bucket.id}/objects`
+    );
+    expect(listUrl.searchParams.get("prefix")).toBe("notas/");
+
+    const upload = clientFor(jsonResponse(storageObject));
+    const file = new File(["hola"], "hola.txt", { type: "text/plain" });
+    await expect(
+      upload.client.uploadObject(project.id, bucket.id, "notas/hola.txt", file)
+    ).resolves.toEqual(storageObject);
+    expect(upload.spy.mock.calls[0]?.[0]).toBe(
+      `/api/v1/projects/${project.id}/buckets/${bucket.id}/objects/notas/hola.txt`
+    );
+    expect(upload.spy.mock.calls[0]?.[1]?.method).toBe("POST");
+    expect(upload.spy.mock.calls[0]?.[1]?.body).toBe(file);
+    expect(
+      (upload.spy.mock.calls[0]?.[1]?.headers as Headers).get("Content-Type")
+    ).toBe("text/plain");
+
+    const signed = clientFor(jsonResponse({ url: "/storage/v1/documentos/notas/hola.txt?expires=1&signature=abc" }));
+    await expect(
+      signed.client.createSignedObjectUrl(project.id, bucket.id, "notas/hola.txt", 600)
+    ).resolves.toMatchObject({ url: expect.stringContaining("/storage/v1/") });
+    expect(signed.spy.mock.calls[0]?.[0]).toBe(
+      `/api/v1/projects/${project.id}/buckets/${bucket.id}/signed/notas/hola.txt?expiresIn=600`
+    );
+    expect(signed.spy.mock.calls[0]?.[1]?.method).toBe("POST");
+
+    const removeObject = clientFor(new Response(null, { status: 204 }));
+    await expect(
+      removeObject.client.deleteObject(project.id, bucket.id, "notas/hola.txt")
+    ).resolves.toBeUndefined();
+    expect(removeObject.spy.mock.calls[0]?.[1]?.method).toBe("DELETE");
+
+    const removeBucket = clientFor(new Response(null, { status: 204 }));
+    await expect(
+      removeBucket.client.deleteBucket(project.id, bucket.id)
+    ).resolves.toBeUndefined();
+    expect(removeBucket.spy.mock.calls[0]?.[0]).toBe(
+      `/api/v1/projects/${project.id}/buckets/${bucket.id}`
+    );
+    expect(removeBucket.spy.mock.calls[0]?.[1]?.method).toBe("DELETE");
+  });
+
+  it("builds absolute storage URLs against the public API origin", () => {
+    const { client } = clientFor(jsonResponse([]));
+    expect(client.absoluteStorageUrl("/storage/v1/bucket/foto.jpg?expires=1&signature=abc"))
+      .toBe("http://localhost:5080/storage/v1/bucket/foto.jpg?expires=1&signature=abc");
+    expect(client.absoluteStorageUrl("storage/v1/bucket/foto.jpg"))
+      .toBe("http://localhost:5080/storage/v1/bucket/foto.jpg");
+    expect(client.absoluteStorageUrl("https://cdn.example.test/foto.jpg"))
+      .toBe("https://cdn.example.test/foto.jpg");
+  });
+
+  it("downloads storage objects as blobs without putting the token in the URL", async () => {
+    const { client, spy } = clientFor(new Response("contenido", { status: 200 }));
+    const blob = await client.downloadObject(
+      project.id,
+      "33333333-3333-7333-8333-333333333333",
+      "notas/hola.txt"
+    );
+    expect(await blob.text()).toBe("contenido");
+    const url = spy.mock.calls[0]?.[0] as string;
+    expect(url).toBe(
+      `/api/v1/projects/${project.id}/buckets/33333333-3333-7333-8333-333333333333/objects/notas/hola.txt`
+    );
+    expect(url).not.toContain("token");
+    expect(
+      (spy.mock.calls[0]?.[1]?.headers as Headers).get("X-DomiBase-Admin-Token")
+    ).toBe("token");
+  });
 });

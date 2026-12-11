@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using System.Text.Json;
+using DomiBase.Application.Configuration;
 using DomiBase.Domain.Projects;
 
 namespace DomiBase.IntegrationTests;
@@ -12,7 +13,16 @@ public sealed class StorageCollection : ICollectionFixture<StorageFixture>
 
 public sealed class StorageFixture : IAsyncLifetime
 {
-    public DomiBaseWebApplicationFactory Factory { get; } = new();
+    public DomiBaseWebApplicationFactory Factory { get; } = new StorageFactory();
+
+    /// <summary>Storage is supported but opt-in: this suite enables its own flag.</summary>
+    private sealed class StorageFactory() : DomiBaseWebApplicationFactory(new Dictionary<string, string?>
+    {
+        [StorageModule.ConfigurationKey] = "true",
+        ["STORAGE_SIGNING_KEY"] = "integration-storage-signing-key-0123456789abcdef"
+    })
+    {
+    }
 
     public string Slug { get; private set; } = string.Empty;
 

@@ -21,6 +21,22 @@ export interface WireRequest {
   authToken?: string;
 }
 
+/** Raw-body request used by Storage uploads; the body is sent untouched. */
+export interface BinaryWireRequest {
+  method: HttpMethod;
+  path: string;
+  query: URLSearchParams;
+  body: BodyInit;
+  contentType?: string;
+  signal?: AbortSignal;
+  authToken?: string;
+}
+
+export interface RawWireResponse {
+  response: Response | null;
+  error: DomiBaseError | null;
+}
+
 interface Deadline {
   signal: AbortSignal | undefined;
   timedOut: () => boolean;
@@ -36,6 +52,14 @@ interface Deadline {
 export class HttpTransport {
   constructor(private readonly config: NormalizedConfig) {}
 
+  /** Turns a relative API path into an absolute URL against the configured origin. */
+  absoluteUrl(pathOrUrl: string): string {
+    if (/^https?:\/\//i.test(pathOrUrl)) {
+      return pathOrUrl;
+    }
+    return `${this.config.url}${pathOrUrl.startsWith("/") ? pathOrUrl : `/${pathOrUrl}`}`;
+  }
+
   async send<T>(request: WireRequest): Promise<DomiBaseResponse<T>> {
     const init = this.buildInit(request);
     if (request.body !== undefined) {
@@ -44,6 +68,57 @@ export class HttpTransport {
     }
 
     return this.executeJson<T>(request, init);
+  }
+
+  /** Sends a raw body (Storage upload) and parses the JSON envelope back. */
+  async sendBytes<T>(request: BinaryWireRequest): Promise<DomiBaseResponse<T>> {
+    const init = this.buildInit(request);
+    init.body = request.body;
+    if (request.contentType !== undefined) {
+      (init.headers as Record<string, string>)["Content-Type"] = request.contentType;
+    }
+
+    return this.executeJson<T>(request, init);
+  }
+
+  /**
+   * Sends a request whose successful payload is not JSON (Storage download).
+   * The caller owns the response body; failures are normalized to DomiBaseError.
+   */
+  async sendRaw(request: WireRequest): Promise<RawWireResponse> {
+    const init = this.buildInit(request);
+    const deadline = createDeadline(this.config.timeout, request.signal);
+    if (deadline.signal !== undefined) {
+      init.signal = deadline.signal;
+    }
+
+    try {
+      if (deadline.externallyAborted()) {
+        return { response: null, error: new DomiBaseError({ code: "ABORTED", message: "The request was aborted." }) };
+      }
+
+      let response: Response;
+      try {
+        response = await this.config.fetchImpl(this.buildUrl(request), init);
+      } catch {
+        return {
+          response: null,
+          error: new DomiBaseError({
+            code: this.transportErrorCode(deadline),
+            message: this.transportErrorMessage(deadline)
+          })
+        };
+      }
+
+      if (!response.ok) {
+        const payload = tryParse(await safeReadText(response));
+        return { response: null, error: parseError(payload, response.status) };
+      }
+
+      return { response, error: null };
+    } finally {
+      deadline.cleanup();
+    }
   }
 
   private buildUrl(request: WireRequest): string {

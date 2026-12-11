@@ -7,7 +7,8 @@ export type SectionId =
   | "auth"
   | "sql"
   | "database"
-  | "connection";
+  | "connection"
+  | "storage";
 export type ProjectSectionId = Exclude<SectionId, "projects">;
 
 export interface TabItem {

@@ -69,7 +69,8 @@ Variables principales:
 - `RUNTIME_RATE_LIMIT_PERMITS` (300, rango 1–10000) y `RUNTIME_RATE_LIMIT_WINDOW_SECONDS` (60, rango 1–3600): defaults globales del limitador; un valor fuera de rango impide el arranque. Se pueden sobrescribir por proyecto con `PATCH /api/v1/projects/{id}/rate-limit`; `null` hereda estos defaults (`docs/implementation/p1-4-rate-limits.md`).
 - `DOMIBASE_CORS_ORIGINS` (opcional; orígenes separados por comas).
 - `DOMIBASE_ENABLE_AUTH` (`true` por defecto): mapea `/auth/v1` y la administración Auth por proyecto.
-- `DOMIBASE_ENABLE_LEGACY_MODULES` (`false` por defecto). Activa la superficie retirada (Storage, Functions, Realtime, Extensiones y Auditoría global) solo para tests legacy o verificación histórica; no forma parte del producto. Ver `docs/implementation/scope-matrix.md`.
+- `DOMIBASE_ENABLE_STORAGE` (`false` por defecto). Activa el Almacenamiento (buckets en el panel y `/storage/v1` en Runtime). Al activarlo exige una `STORAGE_SIGNING_KEY` fuerte real. Ver `docs/implementation/scope-matrix.md`.
+- `DOMIBASE_ENABLE_LEGACY_MODULES` (`false` por defecto). Activa la superficie retirada (Functions, Realtime, Extensiones y Auditoría global) solo para tests legacy o verificación histórica; no forma parte del producto. Ver `docs/implementation/scope-matrix.md`.
 - `DOMIBASE_API_URL` para SDK/Astro.
 
 La API carga automáticamente el `.env` más cercano en el directorio del proyecto o sus padres. Las variables de entorno reales y `appsettings` siempre tienen prioridad; `.env` solo rellena claves ausentes.
@@ -162,7 +163,7 @@ dotnet test backend/tests/DomiBase.IntegrationTests --filter "Category=Legacy"
 dotnet test backend/tests/DomiBase.SecurityTests --filter "Category=Legacy"
 ```
 
-Con `DOMIBASE_ENABLE_LEGACY_MODULES=false`, las rutas de Auth/Storage/Functions/Realtime y los grupos administrativos retirados no se mapean y responden 404; el provisioning tampoco crea el esquema `auth`. Los tests `[Trait("Category", "Legacy")]` se ejecutan en la segunda pasada con el flag activo.
+Con `DOMIBASE_ENABLE_LEGACY_MODULES=false`, las rutas de Functions/Realtime y los grupos administrativos retirados no se mapean y responden 404; el provisioning tampoco crea el esquema `auth`. Storage responde a su propio flag (`DOMIBASE_ENABLE_STORAGE`, apagado por defecto) y sus tests corren en la suite soportada. Los tests `[Trait("Category", "Legacy")]` se ejecutan en la segunda pasada con el flag legacy activo.
 
 Los tests de integración requieren PostgreSQL real, el `.env` local, `DOMIBASE_API_KEY_PEPPER` y `DOMIBASE_SECRETS_KEY`; crean y eliminan bases/roles `it-*` y metadatos temporales, y se ejecutan en serie. No se usa SQLite ni mocks para comportamiento PostgreSQL. Los tests de seguridad no requieren base de datos. El estado vigente de cada corrida se registra en `docs/implementation/admin-minimal-e2e.md` y `README.md`.
 
@@ -249,7 +250,7 @@ cmd /c npm install
 cmd /c npm run dev        # http://127.0.0.1:5190
 ```
 
-Introduce `DOMIBASE_ADMIN_USERNAME` y `DOMIBASE_ADMIN_PASSWORD` del `.env` local. `POST /admin/v1/login` devuelve una sesión `dbsess_` caducable guardada únicamente en `sessionStorage`; `DOMIBASE_ADMIN_TOKEN` queda reservado a servicios/tests. Vite proxya `/api` y `/admin` a `http://127.0.0.1:5080` (el login está en `/admin/v1/login`); para cambiar el destino usa `CONTROL_API_TARGET` en `frontend/admin/.env.local` (no versionado). El panel tiene **Proyectos** (crear, abrir, editar cupo, eliminar) y, dentro de proyecto, **Resumen**, **Table Editor**, **Autenticación**, **SQL**, **Base de datos** y **Conexión**. Detalle en `frontend/admin/README.md`, `docs/implementation/scope-matrix.md` y `docs/implementation/auth-06-admin.md`.
+Introduce `DOMIBASE_ADMIN_USERNAME` y `DOMIBASE_ADMIN_PASSWORD` del `.env` local. `POST /admin/v1/login` devuelve una sesión `dbsess_` caducable guardada únicamente en `sessionStorage`; `DOMIBASE_ADMIN_TOKEN` queda reservado a servicios/tests. Vite proxya `/api` y `/admin` a `http://127.0.0.1:5080` (el login está en `/admin/v1/login`); para cambiar el destino usa `CONTROL_API_TARGET` en `frontend/admin/.env.local` (no versionado). El panel tiene **Proyectos** (crear, abrir, editar cupo, eliminar) y, dentro de proyecto, **Resumen**, **Table Editor**, **Autenticación**, **SQL**, **Base de datos**, **Conexión** y **Almacenamiento** (con `DOMIBASE_ENABLE_STORAGE=true`). Detalle en `frontend/admin/README.md`, `docs/implementation/scope-matrix.md` y `docs/implementation/auth-06-admin.md`.
 
 ### Verificación E2E del alcance mínimo
 
@@ -286,7 +287,7 @@ Verificación E2E del cupo (crea y elimina dos proyectos temporales; no imprime 
 node scripts/dev/verify-rate-limits-panel.mjs   # 14/14 comprobaciones
 ```
 
-Requiere la API y el panel en marcha. El límite se aplica a REST; Storage, Functions, Auth y el handshake de Realtime solo existen con `DOMIBASE_ENABLE_LEGACY_MODULES=true`.
+Requiere la API y el panel en marcha. El límite se aplica a REST; Storage solo existe con `DOMIBASE_ENABLE_STORAGE=true`, y Functions, Auth (con su propio flag) y el handshake de Realtime con `DOMIBASE_ENABLE_LEGACY_MODULES=true`.
 
 Verificación E2E de backups (crea un proyecto temporal con una tabla y su política RLS, inserta una fila vía Runtime, crea y descarga un volcado desde el panel, lo muta, restaura tras escribir el `slug`, comprueba la fila recuperada y elimina todo; no imprime secretos ni contenido del dump):
 

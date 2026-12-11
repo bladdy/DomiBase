@@ -1,0 +1,679 @@
+---
+import Layout from "../layouts/Layout.astro";
+import {
+  apiUrl,
+  createStorageSignedUrl,
+  describeError,
+  directStorageUrl,
+  listStorageObjects,
+  moveStorageObject,
+  removeStorageObjects,
+  slugStorageUrl,
+  STORAGE_BUCKET,
+  storageConfigured,
+  uploadStorageObject
+} from "../lib/domibase";
+import type { StorageObject } from "@domibase/client";
+
+export const prerender = false;
+
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+
+interface Notice {
+  kind: "success" | "error" | "warning";
+  text: string;
+}
+
+const url = new URL(Astro.request.url);
+const successMessages: Record<string, string> = {
+  uploaded: "Imagen subida al bucket con el SDK.",
+  moved: "Objeto movido dentro del bucket.",
+  deleted: "Objeto eliminado.",
+  removed: "Objetos eliminados."
+};
+const errorMessages: Record<string, string> = {
+  invalid: "La solicitud no era válida (ruta o archivo).",
+  forbidden: "La operación exige un usuario autenticado (403).",
+  notfound: "El objeto no existe en el bucket (404).",
+  conflict: "Ya existe un objeto en el destino (409).",
+  toolarge: "La imagen supera el máximo de 10 MB por objeto.",
+  unavailable: "La API de datos no está disponible en este momento.",
+  configuration: "La configuración del servidor no es válida.",
+  unexpected: "No se pudo completar la operación."
+};
+
+let notice: Notice | null = null;
+const okParam = url.searchParams.get("ok");
+if (okParam && successMessages[okParam]) {
+  notice = { kind: "success", text: successMessages[okParam] };
+}
+const errorParam = url.searchParams.get("error");
+if (errorParam) {
+  notice = { kind: "error", text: errorMessages[errorParam] ?? errorMessages.unexpected };
+}
+
+function errorRoute(error: { code?: string; status?: number } | null): string {
+  if (!error) return "unexpected";
+  if (error.code === "FORBIDDEN") return "forbidden";
+  if (error.code === "OBJECT_NOT_FOUND" || error.code === "BUCKET_NOT_FOUND") return "notfound";
+  if (error.code === "OBJECT_ALREADY_EXISTS") return "conflict";
+  if (error.code === "OBJECT_TOO_LARGE") return "toolarge";
+  if (error.code === "INVALID_OBJECT_PATH" || error.code === "INVALID_MOVE") return "invalid";
+  if (
+    error.code === "DATABASE_UNAVAILABLE" ||
+    error.code === "PROJECT_UNAVAILABLE" ||
+    error.code === "NETWORK_ERROR" ||
+    error.code === "TIMEOUT"
+  ) {
+    return "unavailable";
+  }
+  if (error.code === "CONFIGURATION" || error.code === "INVALID_API_KEY" || error.code === "MISSING_API_KEY") {
+    return "configuration";
+  }
+  return "unexpected";
+}
+
+function formText(form: FormData, name: string): string {
+  const value = form.get(name);
+  return typeof value === "string" ? value : "";
+}
+
+function cleanPath(value: string): string {
+  return value.trim().replaceAll("\\", "/").replace(/^\/+/, "");
+}
+
+function isValidObjectPath(value: string): boolean {
+  return value.length > 0 && value.length <= 1024 && !value.includes("..");
+}
+
+if (Astro.request.method === "POST" && storageConfigured()) {
+  let form: FormData | null = null;
+  try {
+    form = await Astro.request.formData();
+  } catch {
+    Astro.response.status = 400;
+    notice = { kind: "error", text: "El formulario no se pudo leer." };
+  }
+
+  if (form) {
+    const intent = formText(form, "intent");
+
+    if (intent === "upload") {
+      const file = form.get("file");
+      const requestedPath = cleanPath(formText(form, "path"));
+      if (!(file instanceof File) || file.size === 0) {
+        return Astro.redirect("/storage?error=invalid", 303);
+      }
+      if (file.size > MAX_UPLOAD_BYTES) {
+        return Astro.redirect("/storage?error=toolarge", 303);
+      }
+      if (file.type && !file.type.startsWith("image/")) {
+        return Astro.redirect("/storage?error=invalid", 303);
+      }
+      const destination = requestedPath || cleanPath(file.name);
+      if (!isValidObjectPath(destination)) {
+        return Astro.redirect("/storage?error=invalid", 303);
+      }
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const result = await uploadStorageObject(destination, bytes, file.type || "application/octet-stream");
+      return Astro.redirect(
+        result.error ? `/storage?error=${errorRoute(result.error)}` : "/storage?ok=uploaded",
+        303
+      );
+    }
+
+    if (intent === "move") {
+      const from = cleanPath(formText(form, "from"));
+      const to = cleanPath(formText(form, "to"));
+      if (!isValidObjectPath(from) || !isValidObjectPath(to)) {
+        return Astro.redirect("/storage?error=invalid", 303);
+      }
+      const result = await moveStorageObject(from, to, form.get("overwrite") === "on");
+      return Astro.redirect(
+        result.error ? `/storage?error=${errorRoute(result.error)}` : "/storage?ok=moved",
+        303
+      );
+    }
+
+    if (intent === "delete") {
+      const target = cleanPath(formText(form, "path"));
+      if (!isValidObjectPath(target)) {
+        return Astro.redirect("/storage?error=invalid", 303);
+      }
+      const result = await removeStorageObjects([target]);
+      return Astro.redirect(
+        result.error ? `/storage?error=${errorRoute(result.error)}` : "/storage?ok=deleted",
+        303
+      );
+    }
+
+    if (intent === "remove-many") {
+      const paths = form
+        .getAll("path")
+        .filter((value): value is string => typeof value === "string")
+        .map((value) => cleanPath(value))
+        .filter((value) => isValidObjectPath(value));
+      if (paths.length === 0) {
+        return Astro.redirect("/storage?error=invalid", 303);
+      }
+      const result = await removeStorageObjects(paths);
+      return Astro.redirect(
+        result.error ? `/storage?error=${errorRoute(result.error)}` : "/storage?ok=removed",
+        303
+      );
+    }
+
+    if (intent === "sign") {
+      const target = cleanPath(formText(form, "path"));
+      if (!isValidObjectPath(target)) {
+        return Astro.redirect("/storage?error=invalid", 303);
+      }
+      return Astro.redirect(`/storage?signed=${encodeURIComponent(target)}`, 303);
+    }
+
+    Astro.response.status = 400;
+    notice = { kind: "error", text: "Acción de formulario no reconocida." };
+  }
+}
+
+const prefix = cleanPath(url.searchParams.get("prefix") ?? "");
+const signedPathParam = cleanPath(url.searchParams.get("signed") ?? "");
+
+let objects: StorageObject[] = [];
+let listError: string | null = null;
+const signedUrls = new Map<string, string>();
+
+if (!storageConfigured()) {
+  listError = "El proyecto secundario no está configurado (DOMIBASE_PROJECT_KEY_B).";
+} else {
+  try {
+    const result = await listStorageObjects(prefix || undefined);
+    if (result.error) {
+      listError = describeError(result.error);
+    } else {
+      objects = result.data ?? [];
+      const entries = await Promise.all(
+        objects.map(async (obj) => {
+          const signed = await createStorageSignedUrl(obj.path, 3600);
+          return [obj.path, signed.data?.url ?? null] as const;
+        })
+      );
+      for (const [path, signedUrl] of entries) {
+        if (signedUrl) {
+          signedUrls.set(path, signedUrl);
+        }
+      }
+    }
+  } catch (error) {
+    listError =
+      error instanceof Error && error.message
+        ? `No se pudo conectar con la API de datos. ${error.message}`
+        : "No se pudo conectar con la API de datos.";
+  }
+}
+
+let signedInfo: { path: string; url: string } | null = null;
+let signedError: string | null = null;
+if (signedPathParam && storageConfigured()) {
+  if (!isValidObjectPath(signedPathParam)) {
+    signedError = "La ruta solicitada no es válida.";
+  } else {
+    try {
+      const signed = await createStorageSignedUrl(signedPathParam, 3600);
+      if (signed.error || !signed.data) {
+        signedError = signed.error ? describeError(signed.error) : "No se pudo firmar la URL.";
+      } else {
+        signedInfo = { path: signedPathParam, url: signed.data.url };
+      }
+    } catch {
+      signedError = "No se pudo generar la URL firmada.";
+    }
+  }
+}
+
+const firstObject = objects[0] ?? null;
+const countLabel = `${objects.length} ${objects.length === 1 ? "objeto" : "objetos"}`;
+
+function formatBytes(size: number): string {
+  if (size < 1024) return `${size} B`;
+  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KiB`;
+  return `${(size / (1024 * 1024)).toFixed(1)} MiB`;
+}
+
+function formatDate(value: string): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? value
+    : new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeStyle: "short" }).format(date);
+}
+
+function shortName(path: string): string {
+  return path.split("/").pop() ?? path;
+}
+
+const SNIPPET_LIST = `const { data, error } = await db.storage
+  .from("${STORAGE_BUCKET}")
+  .list({ prefix: "2026-12" });`;
+
+const SNIPPET_UPLOAD = `await db.storage
+  .from("${STORAGE_BUCKET}")
+  .upload(path, bytes, { contentType: file.type });`;
+
+const SNIPPET_DOWNLOAD = `const { data: blob } = await db.storage
+  .from("${STORAGE_BUCKET}")
+  .download(path);`;
+
+const SNIPPET_MOVE_REMOVE = `await db.storage.from("${STORAGE_BUCKET}")
+  .move("inbox/foto.png", "archivados/foto.png"); // { overwrite: true } opcional
+
+await db.storage.from("${STORAGE_BUCKET}").remove(["a.png", "b.png"]);`;
+
+const SNIPPET_SIGN = `const { data } = await db.storage
+  .from("${STORAGE_BUCKET}")
+  .createSignedUrl(path, { expiresIn: 3600 });
+// data.url es absoluta y se abre sin apikey (válida 1 hora)`;
+---
+
+<Layout title="Almacenamiento" current="storage">
+  <header class="page-head">
+    <p class="eyebrow">Runtime Plane · File Storage</p>
+    <h1>Almacenamiento de {STORAGE_BUCKET}</h1>
+    <p class="lede">
+      Galería, subida, descarga, movimiento, borrado y URLs firmadas sobre el bucket
+      <code>{STORAGE_BUCKET}</code>, usando <code>@domibase/client</code> desde el servidor de
+      Astro. Las imágenes se sirven con URL firmada recién generada en cada visita (válida 1 hora).
+    </p>
+    <div class="pill-row" aria-label="Configuración del ejemplo">
+      <span class="pill">{apiUrl}</span>
+      <span class="pill">bucket: {STORAGE_BUCKET}</span>
+      <span class="pill">URLs firmadas por petición</span>
+    </div>
+  </header>
+
+  <div class="stack">
+    {
+      notice && (
+        <div
+          class={`notice notice-${notice.kind}`}
+          role={notice.kind === "error" ? "alert" : "status"}
+        >
+          {notice.text}
+        </div>
+      )
+    }
+
+    <div class="two-column">
+      <section class="card" aria-labelledby="subir-title">
+        <div>
+          <p class="eyebrow">UPLOAD</p>
+          <h2 id="subir-title">Subir una imagen</h2>
+          <p class="hint">Se valida en servidor (imagen, ≤ 10 MB) y se sube con el SDK.</p>
+        </div>
+        <form class="contact-form" method="POST" action="/storage" enctype="multipart/form-data">
+          <input type="hidden" name="intent" value="upload" />
+          <div class="field field-wide">
+            <label for="upload-file">Archivo</label>
+            <input id="upload-file" name="file" type="file" accept="image/*" required />
+          </div>
+          <div class="field field-wide">
+            <label for="upload-path">Ruta destino <span class="optional">(opcional)</span></label>
+            <input
+              id="upload-path"
+              name="path"
+              type="text"
+              placeholder="archivados/mi-foto.png"
+              spellcheck="false"
+            />
+            <p class="hint">Vacío = nombre del archivo. Puedes crear carpetas con «/».</p>
+          </div>
+          <div class="form-actions">
+            <button class="button button-primary" type="submit">Subir con el SDK</button>
+          </div>
+        </form>
+        <details>
+          <summary>Código SDK usado</summary>
+          <pre class="snippet"><code>{SNIPPET_UPLOAD}</code></pre>
+        </details>
+      </section>
+
+      <aside class="card" aria-labelledby="como-funciona-title">
+        <h2 id="como-funciona-title">Qué demuestra</h2>
+        <ul class="aside-list">
+          <li>
+            <strong>List y galería</strong>
+            <span>Metadatos del bucket y miniaturas servidas con URL firmada por petición.</span>
+          </li>
+          <li>
+            <strong>Upload autenticado</strong>
+            <span>Escribir exige usuario: el servidor registra uno demo efímero y cachea su token.</span>
+          </li>
+          <li>
+            <strong>Move y remove</strong>
+            <span>Mover renombra conservando el contenido; borrar admite varios paths a la vez.</span>
+          </li>
+          <li>
+            <strong>URLs firmadas</strong>
+            <span>La firma cubre proyecto+bucket+ruta+caducidad: el enlace se abre sin apikey.</span>
+          </li>
+        </ul>
+      </aside>
+    </div>
+
+    <section class="card" aria-labelledby="galeria-title">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">LIST · DOWNLOAD · MOVE · DELETE · SIGN</p>
+          <h2 id="galeria-title">Galería del bucket</h2>
+        </div>
+        <span class="count" role="status">{countLabel}</span>
+      </div>
+
+      <form class="inline-form" method="GET" action="/storage">
+        <label for="prefix-filter">Prefijo</label>
+        <input
+          id="prefix-filter"
+          name="prefix"
+          type="text"
+          value={prefix}
+          placeholder="2026-12"
+          spellcheck="false"
+        />
+        <button class="button button-small" type="submit">Filtrar con list()</button>
+        {prefix ? <a href="/storage">Limpiar</a> : null}
+      </form>
+
+      {
+        listError && (
+          <div class="notice notice-error" role="alert">
+            <strong>No se pudieron cargar los objetos.</strong>
+            <span>{listError}</span>
+          </div>
+        )
+      }
+
+      {
+        objects.length > 0 ? (
+          <div class="gallery">
+            {objects.map((obj) => {
+              const signedUrl = signedUrls.get(obj.path) ?? null;
+              return (
+                <figure class="shot">
+                  {signedUrl ? (
+                    <img src={signedUrl} alt={shortName(obj.path)} loading="lazy" decoding="async" />
+                  ) : (
+                    <span class="hint">Sin URL firmada disponible</span>
+                  )}
+                  <figcaption>
+                    <span class="shot-name">{obj.path}</span>
+                    <span class="shot-meta">
+                      {formatBytes(obj.size)} · {obj.contentType ?? "sin tipo"} · {formatDate(obj.createdAt)}
+                    </span>
+                  </figcaption>
+                  <div class="shot-actions">
+                    {signedUrl ? (
+                      <a class="button button-small" href={signedUrl} target="_blank" rel="noreferrer noopener">
+                        Abrir
+                      </a>
+                    ) : null}
+                    <a
+                      class="button button-small"
+                      href={`/storage/download?path=${encodeURIComponent(obj.path)}`}
+                    >
+                      Descargar
+                    </a>
+                    <form class="inline-form" method="POST" action="/storage">
+                      <input type="hidden" name="intent" value="sign" />
+                      <input type="hidden" name="path" value={obj.path} />
+                      <button class="button button-small" type="submit">URL firmada</button>
+                    </form>
+                  </div>
+                  <form class="inline-form" method="POST" action="/storage">
+                    <input type="hidden" name="intent" value="move" />
+                    <input type="hidden" name="from" value={obj.path} />
+                    <label class="visually-hidden" for={`to-${obj.id}`}>Destino al mover {obj.path}</label>
+                    <input
+                      id={`to-${obj.id}`}
+                      class="move-input"
+                      name="to"
+                      type="text"
+                      required
+                      placeholder="archivados/nombre.png"
+                      spellcheck="false"
+                    />
+                    <label class="hint">
+                      <input type="checkbox" name="overwrite" /> Sobrescribir
+                    </label>
+                    <button class="button button-small" type="submit">Mover</button>
+                  </form>
+                  <form
+                    class="inline-form"
+                    method="POST"
+                    action="/storage"
+                    data-confirm={`¿Eliminar ${obj.path}?`}
+                  >
+                    <input type="hidden" name="intent" value="delete" />
+                    <input type="hidden" name="path" value={obj.path} />
+                    <button class="button button-small button-danger" type="submit">Eliminar</button>
+                  </form>
+                  <details>
+                    <summary>Código</summary>
+                    <pre class="snippet"><code>{SNIPPET_MOVE_REMOVE}</code></pre>
+                  </details>
+                </figure>
+              );
+            })}
+          </div>
+        ) : !listError ? (
+          <div class="empty">
+            <strong>Sin objetos en el bucket</strong>
+            <span>Sube la primera imagen con el formulario de arriba.</span>
+          </div>
+        ) : null
+      }
+
+      <details>
+        <summary>Listar y descargar con el SDK</summary>
+        <pre class="snippet"><code>{SNIPPET_LIST}</code></pre>
+        <pre class="snippet"><code>{SNIPPET_DOWNLOAD}</code></pre>
+      </details>
+    </section>
+
+    <div class="two-column">
+      <section class="card" aria-labelledby="firmada-title">
+        <div>
+          <p class="eyebrow">SIGNED URL</p>
+          <h2 id="firmada-title">URL firmada para compartir</h2>
+          <p class="hint">
+            Usa el botón «URL firmada» de cualquier tarjeta. El enlace es absoluto, no requiere
+            apikey y caduca a la hora.
+          </p>
+        </div>
+        {
+          signedInfo ? (
+            <div class="stack">
+              <img class="signed-preview" src={signedInfo.url} alt={shortName(signedInfo.path)} />
+              <p class="signed-url">
+                <code>{signedInfo.url}</code>
+              </p>
+              <p class="hint">
+                Para <span class="shot-name">{signedInfo.path}</span>. Quien tenga este enlace puede
+                ver solo este objeto hasta que caduque.
+              </p>
+            </div>
+          ) : signedError ? (
+            <div class="notice notice-error" role="alert">
+              <strong>No se pudo generar la URL firmada.</strong>
+              <span>{signedError}</span>
+            </div>
+          ) : (
+            <p class="hint">Todavía no has generado ninguna en esta visita.</p>
+          )
+        }
+        <details>
+          <summary>Código SDK usado</summary>
+          <pre class="snippet"><code>{SNIPPET_SIGN}</code></pre>
+        </details>
+      </section>
+
+      <section class="card" aria-labelledby="borrar-title">
+        <div>
+          <p class="eyebrow">REMOVE ×N</p>
+          <h2 id="borrar-title">Borrar varios a la vez</h2>
+          <p class="hint">El SDK acepta una lista de rutas en una sola llamada.</p>
+        </div>
+        <form
+          method="POST"
+          action="/storage"
+          data-confirm="¿Eliminar los objetos seleccionados?"
+        >
+          <input type="hidden" name="intent" value="remove-many" />
+          <div class="check-list">
+            {
+              objects.map((obj) => (
+                <label class="check">
+                  <span class="check-head">
+                    <strong>{obj.path}</strong>
+                    <span class="check-badge">{formatBytes(obj.size)}</span>
+                  </span>
+                  <input type="checkbox" name="path" value={obj.path} /> Incluir al borrar
+                </label>
+              ))
+            }
+          </div>
+          <div class="form-actions">
+            <button class="button button-danger" type="submit" disabled={objects.length === 0}>
+              Eliminar seleccionados
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+
+    {
+      firstObject && (
+        <section class="card" aria-labelledby="sin-firma-title">
+          <div>
+            <p class="eyebrow">ACCESS CONTROL</p>
+            <h2 id="sin-firma-title">URL directa sin firma</h2>
+            <p class="hint">
+              La misma imagen con la URL directa (solo <code>?apikey=</code>): en un bucket privado
+              la API responde <strong>403 FORBIDDEN</strong> y verás el hueco de la imagen rota. Por
+              eso la galería de arriba usa URLs firmadas.
+            </p>
+          </div>
+          <img
+            class="direct-demo-img"
+            src={directStorageUrl(firstObject.path)}
+            alt={`Directa con apikey: ${shortName(firstObject.path)}`}
+            loading="lazy"
+          />
+          <p class="hint">
+            Objeto: <span class="shot-name">{firstObject.path}</span> ·{" "}
+            <a href={directStorageUrl(firstObject.path)} target="_blank" rel="noreferrer noopener">
+              abrir la URL directa
+            </a>{" "}
+            ·{" "}
+            <a href={slugStorageUrl(firstObject.path)} target="_blank" rel="noreferrer noopener">
+              abrir por slug (sin apikey)
+            </a>{" "}
+            para ver el error tal cual si el bucket fuera privado.
+          </p>
+        </section>
+      )
+    }
+  </div>
+</Layout>
+
+<style>
+  .gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 1rem;
+    margin-top: 1rem;
+  }
+
+  .shot {
+    display: grid;
+    align-content: start;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface-soft);
+  }
+
+  .shot img {
+    width: 100%;
+    height: 150px;
+    object-fit: cover;
+    border-radius: var(--radius-sm);
+    background: var(--surface-strong);
+  }
+
+  .shot figcaption {
+    display: grid;
+    gap: 0.15rem;
+  }
+
+  .shot-name {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    overflow-wrap: anywhere;
+  }
+
+  .shot-meta {
+    color: var(--muted);
+    font-size: 0.78rem;
+  }
+
+  .shot-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    align-items: center;
+  }
+
+  .move-input {
+    max-width: 10.5rem;
+    padding: 0.35rem 0.5rem;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.8rem;
+  }
+
+  .snippet {
+    overflow-x: auto;
+    padding: 0.85rem;
+    border-radius: var(--radius-sm);
+    background: var(--surface-strong);
+    font-size: 0.8rem;
+    line-height: 1.5;
+  }
+
+  .signed-preview {
+    width: 100%;
+    max-height: 420px;
+    object-fit: contain;
+    border-radius: var(--radius-md);
+    background: var(--surface-strong);
+  }
+
+  .signed-url {
+    overflow-wrap: anywhere;
+    font-size: 0.8rem;
+  }
+
+  .direct-demo-img {
+    width: 100%;
+    max-width: 320px;
+    min-height: 90px;
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-md);
+    background: var(--surface-strong);
+    object-fit: cover;
+  }
+</style>

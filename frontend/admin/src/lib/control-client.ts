@@ -162,6 +162,28 @@ export interface Bucket {
   readonly createdAt: string;
 }
 
+/** Object metadata returned by the Control Plane storage endpoints. */
+export interface StorageObjectItem {
+  readonly id: string;
+  readonly path: string;
+  readonly contentType: string | null;
+  readonly size: number;
+  readonly etag: string;
+  readonly createdAt: string;
+}
+
+export interface SignedObjectUrl {
+  readonly url: string;
+}
+
+/** Encodes each path segment so slashes stay path separators. */
+function encodeObjectPath(path: string): string {
+  return path
+    .split("/")
+    .map((segment) => encodeURIComponent(segment))
+    .join("/");
+}
+
 export interface FunctionDefinition {
   readonly id: string;
   readonly name: string;
@@ -579,6 +601,18 @@ export class ControlClient {
 
   setToken(token: string | null): void {
     this.tokenValue = token && token.length > 0 ? token : null;
+  }
+
+  /**
+   * Turns a relative Runtime path (e.g. a signed Storage URL) into an absolute
+   * URL against the public API origin, so it can be opened from the browser.
+   * Already-absolute URLs pass through untouched.
+   */
+  absoluteStorageUrl(pathOrUrl: string): string {
+    if (/^https?:\/\//i.test(pathOrUrl)) {
+      return pathOrUrl;
+    }
+    return `${this.apiUrlValue}${pathOrUrl.startsWith("/") ? pathOrUrl : `/${pathOrUrl}`}`;
   }
 
   private async request<T>(path: string, init: RequestInit = {}, signal?: AbortSignal): Promise<T> {
@@ -1006,6 +1040,132 @@ export class ControlClient {
 
   listBuckets(projectId: string, signal?: AbortSignal): Promise<Bucket[]> {
     return this.request<Bucket[]>(`/projects/${encodeURIComponent(projectId)}/buckets`, {}, signal);
+  }
+
+  createBucket(
+    projectId: string,
+    input: { readonly name: string; readonly publicAccess: boolean },
+    signal?: AbortSignal
+  ): Promise<Bucket> {
+    return this.request<Bucket>(`/projects/${encodeURIComponent(projectId)}/buckets`, {
+      method: "POST",
+      body: JSON.stringify(input)
+    }, signal);
+  }
+
+  deleteBucket(projectId: string, bucketId: string, signal?: AbortSignal): Promise<void> {
+    return this.request<void>(
+      `/projects/${encodeURIComponent(projectId)}/buckets/${encodeURIComponent(bucketId)}`,
+      { method: "DELETE" },
+      signal
+    );
+  }
+
+  listObjects(
+    projectId: string,
+    bucketId: string,
+    prefix?: string,
+    signal?: AbortSignal
+  ): Promise<StorageObjectItem[]> {
+    const suffix = prefix?.trim() ? `?prefix=${encodeURIComponent(prefix.trim())}` : "";
+    return this.request<StorageObjectItem[]>(
+      `/projects/${encodeURIComponent(projectId)}/buckets/${encodeURIComponent(bucketId)}/objects${suffix}`,
+      {},
+      signal
+    );
+  }
+
+  uploadObject(
+    projectId: string,
+    bucketId: string,
+    path: string,
+    body: BodyInit,
+    contentType?: string,
+    signal?: AbortSignal
+  ): Promise<StorageObjectItem> {
+    const headers = new Headers();
+    const resolvedType = contentType ??
+      (typeof Blob !== "undefined" && body instanceof Blob && body.type ? body.type : undefined) ??
+      "application/octet-stream";
+    headers.set("Content-Type", resolvedType);
+    return this.request<StorageObjectItem>(
+      `/projects/${encodeURIComponent(projectId)}/buckets/${encodeURIComponent(bucketId)}/objects/${encodeObjectPath(path)}`,
+      { method: "POST", headers, body },
+      signal
+    );
+  }
+
+  /** Downloads the object as an opaque blob; the admin token never goes in the URL. */
+  async downloadObject(
+    projectId: string,
+    bucketId: string,
+    path: string,
+    signal?: AbortSignal
+  ): Promise<Blob> {
+    if (!this.tokenValue) {
+      throw new ControlApiError("NO_SESSION", "Inicia sesión para continuar.", 401);
+    }
+
+    const headers = new Headers();
+    headers.set("X-DomiBase-Admin-Token", this.tokenValue);
+    const url =
+      `${this.baseUrl}/projects/${encodeURIComponent(projectId)}/buckets/${encodeURIComponent(bucketId)}/objects/${encodeObjectPath(path)}`;
+    const init: RequestInit = { headers };
+    if (signal !== undefined) {
+      init.signal = signal;
+    }
+
+    let response: Response;
+    try {
+      response = await this.fetchImpl(url, init);
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") {
+        throw error;
+      }
+      throw new ControlApiError("NETWORK_ERROR", "No se pudo conectar con la API de control.", 0);
+    }
+
+    if (!response.ok) {
+      const text = await response.text();
+      let payload: unknown = null;
+      if (text.length > 0) {
+        try {
+          payload = JSON.parse(text) as unknown;
+        } catch {
+          // Keep the canonical error mapping below.
+        }
+      }
+      throw toError(payload, response.status);
+    }
+
+    return response.blob();
+  }
+
+  deleteObject(
+    projectId: string,
+    bucketId: string,
+    path: string,
+    signal?: AbortSignal
+  ): Promise<void> {
+    return this.request<void>(
+      `/projects/${encodeURIComponent(projectId)}/buckets/${encodeURIComponent(bucketId)}/objects/${encodeObjectPath(path)}`,
+      { method: "DELETE" },
+      signal
+    );
+  }
+
+  createSignedObjectUrl(
+    projectId: string,
+    bucketId: string,
+    path: string,
+    expiresInSeconds = 3600,
+    signal?: AbortSignal
+  ): Promise<SignedObjectUrl> {
+    return this.request<SignedObjectUrl>(
+      `/projects/${encodeURIComponent(projectId)}/buckets/${encodeURIComponent(bucketId)}/signed/${encodeObjectPath(path)}?expiresIn=${encodeURIComponent(String(expiresInSeconds))}`,
+      { method: "POST" },
+      signal
+    );
   }
 
   listFunctions(projectId: string, signal?: AbortSignal): Promise<FunctionDefinition[]> {

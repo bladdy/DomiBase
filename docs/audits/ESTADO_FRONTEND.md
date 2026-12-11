@@ -69,11 +69,11 @@ Escritura mediante Control Plane con operaciones tipadas y validadas; la clave p
 | `/diagnostico` | Clave inválida, clave revocada, tabla no expuesta y contexto RLS en vivo |
 | `/almacen`, `/notas`, `/login`, `/funciones`, `/tiempo-real` | Páginas heredadas de la demo; **retiradas del ejemplo** al reducir el SDK publicado a Fase 1 |
 
-Storage, Auth de usuarios finales, Functions y Realtime quedaron fuera del alcance y no están en los exports activos de `@domibase/client`, que se limita a `createClient`, `DomiBaseClient`, `DomiBaseError`, `QueryBuilder` y los tipos públicos de fase 1.
+Auth de usuarios finales, Functions y Realtime quedaron fuera del alcance y no están en los exports activos de `@domibase/client`. Storage se promovió a superficie soportada el 2026-12-10 (`db.storage` en el SDK 0.2.0 y pestaña **Almacenamiento** en el panel, tras `DOMIBASE_ENABLE_STORAGE=true`); ver `docs/implementation/scope-matrix.md`.
 
 ## 4. Fuera de la interfaz
 
-Auth de usuarios finales, Storage, Realtime, Functions, SQL Editor, Migraciones, Extensiones, Backups y Auditoría; organizaciones, facturación, planes y clientes SaaS. Su código backend/shared se conserva como registro histórico, pero no se ofrece en el panel ni en el SDK documentado.
+Auth de usuarios finales, Realtime, Functions, SQL Editor, Migraciones, Extensiones, Backups y Auditoría; organizaciones, facturación, planes y clientes SaaS. Su código backend/shared se conserva como registro histórico, pero no se ofrece en el panel ni en el SDK documentado. (Storage salió de esta lista el 2026-12-10; migraciones/backups/SQL se ofrecen vía Base de datos.)
 
 ## 5. Hallazgos y limitaciones
 

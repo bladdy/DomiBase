@@ -1,0 +1,1 @@
+src/App.tsx(23,7): error TS2739: Type '{ projects: string; overview: string; tables: string; auth: string; sql: string; database: string; connection: string; }' is missing the following properties from type 'Record<SectionId, string>': audit, storage, functions, extensions

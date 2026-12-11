@@ -67,6 +67,19 @@ public class DomiBaseWebApplicationFactory : WebApplicationFactory<Program>
             SetEnvironmentVariable(LegacyModules.ConfigurationKey, "false");
         }
 
+        // Storage is a supported surface gated by its own flag: off by default here
+        // too. Storage suites opt in through factory overrides and get a test
+        // signing key so the real .env placeholder never reaches the host.
+        if (Environment.GetEnvironmentVariable(StorageModule.ConfigurationKey) is null)
+        {
+            SetEnvironmentVariable(StorageModule.ConfigurationKey, "false");
+        }
+
+        if (Environment.GetEnvironmentVariable("STORAGE_SIGNING_KEY") is null)
+        {
+            SetEnvironmentVariable("STORAGE_SIGNING_KEY", "integration-storage-signing-key-0123456789abcdef");
+        }
+
         if (overrides is not null)
         {
             foreach (var (key, value) in overrides)

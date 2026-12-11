@@ -25,9 +25,9 @@ Vite proxya `/api` y `/admin` hacia ese destino (el login del propietario vive e
 ## Navegación
 
 - **Proyectos** (global): crear proyecto, abrirlo, editar su cupo y eliminarlo con confirmación por slug.
-- Dentro de un proyecto: **Resumen**, **Table Editor**, **Autenticación**, **SQL**, **Base de datos**, **Conexión** y **Volver a proyectos**.
+- Dentro de un proyecto: **Resumen**, **Table Editor**, **Autenticación**, **SQL**, **Base de datos**, **Conexión**, **Almacenamiento** y **Volver a proyectos**.
 
-Storage, Realtime, Functions, Extensiones y Auditoría global no tienen pestaña: están apagadas por defecto en el host (`DOMIBASE_ENABLE_LEGACY_MODULES=false`) y sus rutas responden 404. Auth tiene su propio flag `DOMIBASE_ENABLE_AUTH` (por defecto `true`). SQL, migraciones, backups y catálogo PostgreSQL están soportados.
+Realtime, Functions, Extensiones y Auditoría global no tienen pestaña: están apagadas por defecto en el host (`DOMIBASE_ENABLE_LEGACY_MODULES=false`) y sus rutas responden 404. Auth tiene su propio flag `DOMIBASE_ENABLE_AUTH` (por defecto `true`). Storage tiene el suyo, `DOMIBASE_ENABLE_STORAGE` (apagado por defecto): con él apagado, la pestaña Almacenamiento avisa de que el servidor no lo tiene activado. SQL, migraciones, backups y catálogo PostgreSQL están soportados.
 
 ## Qué se puede hacer
 
@@ -42,6 +42,7 @@ Storage, Realtime, Functions, Extensiones y Auditoría global no tienen pestaña
 - **Autenticación:** usuarios finales del proyecto (crear, editar, contraseña, roles, deshabilitar, eliminar), sesiones, roles, permisos, configuración y auditoría. Nunca expone el esquema `auth` por `/rest/v1`.
 - **SQL:** consola administrativa de una sentencia con límite de filas y timeout.
 - **Base de datos:** catálogo PostgreSQL (tablas, funciones, triggers, índices, políticas), migraciones versionadas y backups.
+- **Almacenamiento:** buckets del proyecto (crear y eliminar, públicos o privados, con confirmación), objetos con filtro por prefijo, subida y descarga de archivos, movimiento entre rutas, borrado individual o múltiple y generación de URLs firmadas accionables (absolutas, válidas 1 hora). Si el servidor no tiene activado `DOMIBASE_ENABLE_STORAGE`, la sección muestra un aviso en vez de operar.
 
 Las escrituras de registros se ejecutan mediante la Control Plane reutilizando la ruta Runtime con el rol `anon`, RLS y GRANT reales. El panel nunca envía SQL, nombre de base, rol PostgreSQL ni la clave pública al servidor para consultar datos.
 
@@ -69,11 +70,12 @@ Las escrituras de registros se ejecutan mediante la Control Plane reutilizando l
 ```
 src/
   App.tsx                         sesión, proyectos y cambio de sección
-  components/TabRail.tsx          navegación de proyecto (3 secciones + volver)
+  components/TabRail.tsx          navegación de proyecto (Resumen, tablas, auth, SQL, base de datos, conexión, almacenamiento)
   components/ProjectsSection.tsx  proyectos, cupo y acceso
   components/ProjectOverviewSection.tsx
   components/TableEditorSection.tsx
   components/ConnectionSection.tsx
+  components/BucketsSection.tsx   buckets y objetos de Storage
   components/LoginGate.tsx        usuario/contraseña
   components/ConfirmDialog.tsx
   lib/control-client.ts           HTTP + tipos + errores canónicos

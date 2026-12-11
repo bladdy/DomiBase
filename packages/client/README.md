@@ -1,10 +1,10 @@
 # @domibase/client
 
-SDK TypeScript propio de DomiBase para la API pública de datos (`/rest/v1`). Permite consultar y escribir filas usando la API key pública de un proyecto.
+SDK TypeScript propio de DomiBase para la API pública de datos (`/rest/v1`) y para Storage (`/storage/v1`). Permite consultar y escribir filas, y subir/descargar/listar/mover/borrar archivos usando la API key pública de un proyecto.
 
-> - **Versión actual:** `0.1.3` (tag `latest`).
-> - **API incluida:** Fase 1 — CRUD de datos (`/rest/v1`).
-> - **Superficie latente (opcional):** `auth`, `realtime`, `storage`, `functions`, conservados como código diferido en `deferred/` y **fuera de los exports públicos**.
+> - **Versión actual:** `0.3.1` (tag `latest`).
+> - **API incluida:** CRUD de datos (`/rest/v1`) y Storage (`/storage/v1`, requiere `DOMIBASE_ENABLE_STORAGE=true` en el servidor).
+> - **Superficie latente (opcional):** `auth`, `realtime`, `functions`, conservados como código diferido en `deferred/` y **fuera de los exports públicos**.
 > - Los módulos diferidos solo se activan en el servidor con su flag; no forman parte del contrato del paquete npm.
 
 El SDK es solo un cliente HTTP: **no incluye servidor, PostgreSQL ni panel de administración**. Necesitas un backend DomiBase accesible y un proyecto provisionado.
@@ -16,6 +16,7 @@ El SDK es solo un cliente HTTP: **no incluye servidor, PostgreSQL ni panel de ad
 - Backend DomiBase en ejecución y proyecto en estado `Ready`.
 - Clave pública con formato `db_public_...`.
 - Tabla expuesta y permisos/RLS configurados en el servidor.
+- Para Storage: `DOMIBASE_ENABLE_STORAGE=true` en el servidor y los buckets ya creados (panel o Control API; el SDK no crea buckets).
 
 ## Instalación
 
@@ -23,13 +24,13 @@ El SDK es solo un cliente HTTP: **no incluye servidor, PostgreSQL ni panel de ad
 npm i @domibase/client
 ```
 
-Versión publicada: `0.1.3` (tag `latest`). Para fijar la versión exacta:
+Versión publicada: `0.3.1` (tag `latest`). Para fijar la versión exacta:
 
 ```bash
-npm i @domibase/client@0.1.3
+npm i @domibase/client@0.3.1
 ```
 
-Esta versión incluye la API Fase 1 de datos (`createClient`, `from` y query builder). No expone métodos de auth, realtime, storage ni functions.
+Esta versión incluye la API de datos (`createClient`, `from` y query builder) y Storage (`db.storage.from(bucket)`). No expone métodos de auth, realtime ni functions.
 
 ## Inicio rápido
 
@@ -81,7 +82,7 @@ interface DomiBaseConfig {
 
 El import no accede a `window`, así que es seguro en SSR/Node.
 
-## Consultas
+## Datos
 
 ```ts
 const { data, error } = await db
@@ -196,6 +197,41 @@ const db = createClient({
 });
 ```
 
+## Storage
+
+Con el servidor en `DOMIBASE_ENABLE_STORAGE=true`, `db.storage` opera sobre buckets del proyecto (creados desde el panel o la Control API; el SDK no los crea):
+
+```ts
+await db.storage.from("documentos").upload("notas/hola.txt", file);
+const { data } = await db.storage.from("documentos").list({ prefix: "notas/" });
+const { data: blob } = await db.storage.from("documentos").download("notas/hola.txt");
+await db.storage.from("documentos").move("notas/hola.txt", "archivo/hola.txt"); // { overwrite: true } opcional
+await db.storage.from("documentos").remove(["archivo/hola.txt"]);
+const { data: signed } = await db.storage.from("documentos").createSignedUrl("archivo/hola.txt", { expiresIn: 3600 });
+```
+
+- `upload(path, body)`: sube y sobrescribe si la ruta ya existe. `body` acepta `Blob`, `ArrayBuffer`/`ArrayBufferView` o `string`; `contentType` es opcional.
+- `list({ prefix })`: metadatos de los objetos bajo un prefijo.
+- `download(path)`: devuelve el contenido como `Blob`.
+- `move(from, to)`: renombra **dentro del mismo bucket**; falla con 409 si el destino existe, salvo `{ overwrite: true }`. El nombre `move` queda reservado en la raíz del bucket.
+- `remove(paths)`: elimina uno o varios objetos.
+- `createSignedUrl(path, { expiresIn })`: URL temporal absoluta para leer ese objeto sin `apikey` (ver abajo).
+
+### Permisos
+
+El control es por bucket (público/privado) y rol de la petición — no hay políticas por objeto ni por usuario en esta versión:
+
+- **Público:** lectura anónima (listar/descargar); todo lo demás exige usuario autenticado.
+- **Privado:** todo exige usuario autenticado, salvo la lectura con URL firmada válida.
+
+Para las operaciones autenticadas (incluido crear URLs firmadas, también en buckets públicos), pasa el Bearer del usuario final en `options.headers` (`Authorization: Bearer <accessToken>`). La clave pública por sí sola no concede escritura.
+
+### URLs firmadas y URL por slug
+
+Las URL firmadas que devuelve el SDK son absolutas, incluyen la caducidad y se abren sin `apikey` en cualquier navegador; al expirar dejan de servir. Si la petición sí trae una `apikey`, manda el proyecto de esa clave.
+
+Para **ver** imágenes de un bucket público en un navegador (p. ej. un `<img>` de tienda) existe además la URL manual por slug `https://<api>/<proyecto>/storage/v1/<bucket>/<ruta>`: solo lectura, sin apikey, sin caducidad, y solo buckets públicos (en uno privado responde 404). El SDK no usa esa forma — sigue operando con `apikey` como en el resto de la API.
+
 ## Resultado y errores
 
 ```ts
@@ -229,6 +265,8 @@ Antes de hacer red, el SDK valida:
 | `limit` | 1–1000 |
 | `range` | máximo 1000 filas, offset hasta 1 000 000 |
 | Filas en `insert` | 100 |
+| Nombre de bucket (Storage) | 3–40 caracteres, `^[a-z0-9][a-z0-9-]*$`, sin guion final |
+| Ruta de objeto (Storage) | ≤ 1024 caracteres, sin `..` |
 
 Los identificadores se validan y codifican de forma segura. El SDK **no acepta SQL arbitrario** ni permite enviar `projectId`, rol SQL ni el nombre de la base: todo se resuelve en servidor.
 
@@ -236,6 +274,7 @@ Los identificadores se validan y codifican de forma segura. El SDK **no acepta S
 
 - Usa solo claves `db_public_...` en cliente/navegador.
 - La clave pública identifica el proyecto; **no garantiza acceso**. El acceso real depende de GRANT y RLS en servidor.
+- En Storage, la clave pública identifica el proyecto pero no concede escritura: subir, mover, borrar y firmar exigen usuario autenticado en el servidor.
 - Nunca envíes `DOMIBASE_ADMIN_TOKEN`, claves `db_secret_...`, contraseñas ni headers administrativos desde el SDK.
 - CORS no es seguridad: configura el backend para permitir solo los orígenes que correspondan.
 
@@ -248,10 +287,12 @@ Los identificadores se validan y codifican de forma segura. El SDK **no acepta S
 | `TIMEOUT` | Servidor lento o `timeout` demasiado bajo. |
 | `ABORTED` | `AbortSignal` cancelado o señal ya abortada. |
 | `HTTP_ERROR` / `FORBIDDEN` | Clave inválida/revocada, tabla no expuesta o RLS denegado. |
+| `404` en cualquier operación de Storage | Servidor sin `DOMIBASE_ENABLE_STORAGE=true` o bucket inexistente. |
+| `FORBIDDEN` en Storage | Bucket privado sin usuario autenticado (falta el Bearer), o escritura anónima. |
 | Petición desde navegador bloqueada | Falta CORS en el backend. |
 | `localhost` no responde en producción | La URL apunta a la máquina del consumidor, no al servidor. |
 | `require()` falla | El paquete es ESM; usa `import`. |
-| `npm i @domibase/client` instala una versión inesperada | Revisa `npm view @domibase/client dist-tags`; fija `@0.1.3`. |
+| `npm i @domibase/client` instala una versión inesperada | Revisa `npm view @domibase/client dist-tags`; fija `@0.3.1`. |
 
 ## Desarrollo del paquete
 
@@ -273,8 +314,8 @@ DOMIBASE_ENABLE_LEGACY_MODULES=true
 
 ### Efecto del flag:
 
-- `false` (predicado): las rutas legacy (`/storage/v1`, `/functions/v1`, `/realtime/v1`) no están mapeadas y devuelven `404`. Los métodos deferred fallarán con `NETWORK_ERROR` / `RLS_DENIED`.
-- `true`: se activan las rutas legacy y los métodos `client.storage`, `client.functions`, `client.realtime` funcionan como se documenta en sus archivos respectivos (`deferred/storage.ts`, `deferred/functions.ts`, `deferred/realtime.ts`).
+- `false` (predicado): las rutas legacy (`/functions/v1`, `/realtime/v1`) no están mapeadas y devuelven `404`. Los métodos deferred fallarán con `NETWORK_ERROR` / `RLS_DENIED`. (Storage responde a su propio flag: `DOMIBASE_ENABLE_STORAGE`.)
+- `true`: se activan las rutas legacy y los métodos `client.functions`, `client.realtime` funcionan como se documenta en sus archivos respectivos (`deferred/functions.ts`, `deferred/realtime.ts`).
 
 ### Auth (no incluida en el paquete)
 

@@ -8,13 +8,13 @@ Paquete provisional: `@domibase/client`. Implementación propia en `packages/cli
 npm i @domibase/client
 ```
 
-Versión publicada: `0.1.3` (tag `latest`). Para fijar la versión exacta, usa `npm i @domibase/client@0.1.3`.
+Versión publicada: `0.3.1` (tag `latest`). Para fijar la versión exacta, usa `npm i @domibase/client@0.3.1`.
 
-El paquete es ESM (`Node >= 20`): usar `import`, no `require`. Necesita un backend DomiBase accesible, una clave `db_public_...` de un proyecto `Ready` y RLS/GRANT configurados en servidor. Las APIs de Auth, Realtime, Storage y Functions **no están incluidas** en este paquete.
+El paquete es ESM (`Node >= 20`): usar `import`, no `require`. Necesita un backend DomiBase accesible, una clave `db_public_...` de un proyecto `Ready` y RLS/GRANT configurados en servidor. Storage (`db.storage`) está incluido desde `0.2.0` y requiere `DOMIBASE_ENABLE_STORAGE=true` en el servidor. Las APIs de Auth, Realtime y Functions **no están incluidas** en este paquete.
 
 Para ejemplos completos de uso, instalación y resolución de problemas, ver el `README.md` del paquete.
 
-> **Alcance soportado (Fase 1):** inicialización, query builder de datos y errores. Los módulos de Auth, Realtime, Storage y Functions existen como código diferido en el repositorio (`packages/client/deferred`), **no están incluidos en el paquete npm `0.1.3`**, no están en los exports públicos y no deben usarse en nuevas integraciones.
+> **Alcance soportado:** inicialización, query builder de datos, errores y Storage. Los módulos de Auth, Realtime y Functions existen como código diferido en el repositorio (`packages/client/deferred`), no están en los exports públicos y no deben usarse en nuevas integraciones.
 
 ## Inicialización
 
@@ -42,6 +42,30 @@ export interface DomiBaseConfig {
 ```
 
 `options.fetch` permite inyectar `fetch` (SSR/Node/browser); `options.timeout` acepta 1–600 000 ms. El import no accede a `window`.
+
+## Storage
+
+Objetos por proyecto en buckets (metadatos en la base de control, bytes en el filesystem del servidor). El bucket debe existir (se crea desde el panel o la Control API). Con el servidor en `DOMIBASE_ENABLE_STORAGE=true`:
+
+```ts
+const bucket = db.storage.from("documentos");
+
+await bucket.upload("notas/hola.txt", file);            // Blob | ArrayBuffer | string
+const { data: list } = await bucket.list({ prefix: "notas/" });
+const { data: blob } = await bucket.download("notas/hola.txt");
+await bucket.move("notas/hola.txt", "archivo/hola.txt"); // opcional: { overwrite: true }
+await bucket.remove(["archivo/hola.txt"]);
+const { data: signed } = await bucket.createSignedUrl("archivo/hola.txt", { expiresIn: 3600 });
+```
+
+Permisos: el control es por bucket (público/privado) y rol de la petición — no hay políticas por objeto ni por usuario en esta versión:
+
+| Operación | Público + anónimo | Privado + anónimo | Autenticado | URL firmada |
+| --- | --- | --- | --- | --- |
+| Listar / descargar | ✅ | ❌ 403 | ✅ | ✅ descargar |
+| Subir / mover / borrar / firmar | ❌ 403 | ❌ 403 | ✅ | — |
+
+Para operar sobre buckets privados, pasa el Bearer del usuario final en `options.headers` (`Authorization: Bearer <accessToken>`); la clave pública por sí sola no concede escritura. Los buckets se crean desde el panel o la Control API (el SDK no crea buckets). `move` es solo dentro del mismo bucket, falla con 409 si el destino existe salvo `overwrite: true`, y reserva el nombre `move` en la raíz del bucket. Las URL firmadas incluyen `&project=…` (cubierto por la propia firma), el SDK las devuelve absolutas, y pueden abrirse directamente en un navegador sin cabecera `apikey`; si la petición sí trae una `apikey`, manda el proyecto de esa clave. Para **ver** imágenes de un bucket público sin claves ni caducidad existe además la URL por slug `https://<api>/<proyecto>/storage/v1/<bucket>/<ruta>` (solo lectura; en buckets privados responde 404); el SDK no la usa — sigue operando con `apikey` como hasta ahora.
 
 ## Base de datos
 

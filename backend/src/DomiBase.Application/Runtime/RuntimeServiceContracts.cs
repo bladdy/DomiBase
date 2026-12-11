@@ -63,6 +63,13 @@ public interface IRuntimeProjectResolver
     /// </summary>
     Task<RuntimeResolveResult> ResolveForProjectAsync(Guid projectId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Builds the same Runtime context from a project slug (public, unauthenticated
+    /// lookup for read-only public storage URLs). Callers must still enforce that
+    /// only public resources are served through the resulting context.
+    /// </summary>
+    Task<RuntimeResolveResult> ResolveForProjectSlugAsync(string slug, CancellationToken cancellationToken = default);
+
     /// <summary>Records key usage at a coarse interval. Never throws for a lost update.</summary>
     Task TouchAsync(Guid apiKeyId, CancellationToken cancellationToken = default);
 }

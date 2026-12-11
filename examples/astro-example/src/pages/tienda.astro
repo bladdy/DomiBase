@@ -1,0 +1,755 @@
+---
+import Layout from "../layouts/Layout.astro";
+import {
+  apiUrl,
+  createProduct,
+  createStorageSignedUrl,
+  deleteProduct,
+  describeError,
+  directStorageUrl,
+  listProducts,
+  removeStorageObjects,
+  slugStorageUrl,
+  STORAGE_BUCKET,
+  STORAGE_PROJECT_SLUG,
+  storageConfigured,
+  uploadStorageObject,
+  type Producto
+} from "../lib/domibase";
+
+export const prerender = false;
+
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+const MAX_PHOTOS = 5;
+
+interface Notice {
+  kind: "success" | "error" | "warning";
+  text: string;
+}
+
+const url = new URL(Astro.request.url);
+const successMessages: Record<string, string> = {
+  creado: "Producto cargado: fotos en el bucket y fila en la tabla.",
+  eliminado: "Producto eliminado de la tabla y del bucket."
+};
+const errorMessages: Record<string, string> = {
+  invalid: "Revisa el nombre, el precio y las imágenes (1 a 5, ≤ 10 MB cada una).",
+  forbidden: "La operación exige un usuario autenticado (403).",
+  notfound: "El producto ya no existe (404).",
+  toolarge: "Una imagen supera el máximo de 10 MB por objeto.",
+  unavailable: "La API de datos no está disponible en este momento.",
+  configuration: "La configuración del servidor no es válida.",
+  unexpected: "No se pudo completar la operación."
+};
+
+let notice: Notice | null = null;
+const okParam = url.searchParams.get("ok");
+if (okParam && successMessages[okParam]) {
+  notice = { kind: "success", text: successMessages[okParam] };
+}
+const errorParam = url.searchParams.get("error");
+if (errorParam) {
+  notice = { kind: "error", text: errorMessages[errorParam] ?? errorMessages.unexpected };
+}
+
+function formText(form: FormData, name: string): string {
+  const value = form.get(name);
+  return typeof value === "string" ? value : "";
+}
+
+function errorRoute(error: { code?: string; status?: number } | null): string {
+  if (!error) return "unexpected";
+  if (error.code === "FORBIDDEN") return "forbidden";
+  if (error.code === "OBJECT_NOT_FOUND" || error.code === "BUCKET_NOT_FOUND") return "notfound";
+  if (error.code === "OBJECT_TOO_LARGE") return "toolarge";
+  if (error.code === "INVALID_OBJECT_PATH" || error.code === "INVALID_MOVE") return "invalid";
+  if (
+    error.code === "DATABASE_UNAVAILABLE" ||
+    error.code === "PROJECT_UNAVAILABLE" ||
+    error.code === "NETWORK_ERROR" ||
+    error.code === "TIMEOUT"
+  ) {
+    return "unavailable";
+  }
+  if (error.code === "CONFIGURATION" || error.code === "INVALID_API_KEY" || error.code === "MISSING_API_KEY") {
+    return "configuration";
+  }
+  return "unexpected";
+}
+
+function isUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+}
+
+function safeFileName(name: string): string {
+  const base = name.replaceAll("\\", "/").split("/").pop() ?? "";
+  const cleaned = base.trim().replace(/^\/+/, "");
+  return cleaned && !cleaned.includes("..") ? cleaned : "foto";
+}
+
+if (Astro.request.method === "POST" && storageConfigured()) {
+  let form: FormData | null = null;
+  try {
+    form = await Astro.request.formData();
+  } catch {
+    Astro.response.status = 400;
+    notice = { kind: "error", text: "El formulario no se pudo leer." };
+  }
+
+  if (form) {
+    const intent = formText(form, "intent");
+
+    if (intent === "create-product") {
+      const nombre = formText(form, "nombre").trim();
+      const descripcion = formText(form, "descripcion").trim();
+      const precio = Number(formText(form, "precio"));
+      const files = form
+        .getAll("photos")
+        .filter((value): value is File => value instanceof File && value.size > 0);
+
+      if (
+        nombre.length === 0 ||
+        nombre.length > 120 ||
+        descripcion.length > 500 ||
+        !Number.isFinite(precio) ||
+        precio <= 0 ||
+        files.length === 0 ||
+        files.length > MAX_PHOTOS
+      ) {
+        return Astro.redirect("/tienda?error=invalid#admin", 303);
+      }
+      if (files.some((file) => file.size > MAX_UPLOAD_BYTES)) {
+        return Astro.redirect("/tienda?error=toolarge#admin", 303);
+      }
+      if (files.some((file) => file.type && !file.type.startsWith("image/"))) {
+        return Astro.redirect("/tienda?error=invalid#admin", 303);
+      }
+
+      const folder = `tienda/${crypto.randomUUID()}`;
+      const paths: string[] = [];
+      for (const file of files) {
+        const destination = `${folder}/${safeFileName(file.name)}`;
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const uploaded = await uploadStorageObject(
+          destination,
+          bytes,
+          file.type || "application/octet-stream"
+        );
+        if (uploaded.error) {
+          if (paths.length > 0) {
+            await removeStorageObjects(paths).catch(() => undefined);
+          }
+          return Astro.redirect(`/tienda?error=${errorRoute(uploaded.error)}#admin`, 303);
+        }
+        paths.push(destination);
+      }
+
+      const created = await createProduct({
+        nombre,
+        descripcion: descripcion.length > 0 ? descripcion : null,
+        precio,
+        imagenes: paths
+      });
+      if (created.error || !created.data) {
+        await removeStorageObjects(paths).catch(() => undefined);
+        return Astro.redirect(`/tienda?error=${errorRoute(created.error)}#admin`, 303);
+      }
+
+      return Astro.redirect(`/tienda?ok=creado&producto=${created.data.id}#destacado`, 303);
+    }
+
+    if (intent === "delete-product") {
+      const id = formText(form, "id").trim();
+      if (!isUuid(id)) {
+        return Astro.redirect("/tienda?error=invalid#admin", 303);
+      }
+
+      let imagePaths: string[] = [];
+      try {
+        const current = await listProducts();
+        imagePaths = current.data?.find((product) => product.id === id)?.imagenes ?? [];
+      } catch {
+        imagePaths = [];
+      }
+
+      const deleted = await deleteProduct(id);
+      if (deleted.error) {
+        return Astro.redirect(`/tienda?error=${errorRoute(deleted.error)}#admin`, 303);
+      }
+
+      if (imagePaths.length > 0) {
+        await removeStorageObjects(imagePaths).catch(() => undefined);
+      }
+
+      return Astro.redirect("/tienda?ok=eliminado#admin", 303);
+    }
+
+    Astro.response.status = 400;
+    notice = { kind: "error", text: "Acción de formulario no reconocida." };
+  }
+}
+
+let products: Producto[] = [];
+let listError: string | null = null;
+try {
+  const result = await listProducts();
+  if (result.error) {
+    listError = describeError(result.error);
+  } else {
+    products = result.data ?? [];
+  }
+} catch (error) {
+  listError =
+    error instanceof Error && error.message
+      ? `No se pudieron cargar los productos. ${error.message}`
+      : "No se pudieron cargar los productos.";
+}
+
+// Catálogo: 5 productos al azar en cada visita (barajado en servidor).
+const shuffled = [...products];
+for (let i = shuffled.length - 1; i > 0; i -= 1) {
+  const j = Math.floor(Math.random() * (i + 1));
+  [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+}
+const catalog = shuffled.slice(0, 5);
+
+// Destacado: el pedido por ?producto= o el que más imágenes tiene.
+const requestedId = url.searchParams.get("producto") ?? "";
+const featured =
+  products.find((product) => product.id === requestedId) ??
+  products.reduce<Producto | null>(
+    (best, product) =>
+      best === null || product.imagenes.length > best.imagenes.length ? product : best,
+    null
+  );
+
+const demoProduct = catalog[0] ?? featured;
+const demoPath = demoProduct?.imagenes[0] ?? null;
+
+const catalogSigned = new Map<string, string>();
+const featuredSigned = new Map<string, string>();
+let signedGenerationError: string | null = null;
+if (storageConfigured()) {
+  try {
+    const catalogEntries = await Promise.all(
+      catalog.map(async (product) => {
+        const path = product.imagenes[0];
+        if (!path) return [product.id, null] as const;
+        const signed = await createStorageSignedUrl(path, 3600);
+        return [product.id, signed.data?.url ?? null] as const;
+      })
+    );
+    for (const [id, signedUrl] of catalogEntries) {
+      if (signedUrl) catalogSigned.set(id, signedUrl);
+    }
+
+    if (featured) {
+      const featuredEntries = await Promise.all(
+        featured.imagenes.map(async (path) => {
+          const signed = await createStorageSignedUrl(path, 3600);
+          return [path, signed.data?.url ?? null] as const;
+        })
+      );
+      for (const [path, signedUrl] of featuredEntries) {
+        if (signedUrl) featuredSigned.set(path, signedUrl);
+      }
+    }
+  } catch (error) {
+    signedGenerationError =
+      error instanceof Error && error.message
+        ? `No se pudieron generar las URLs firmadas. ${error.message}`
+        : "No se pudieron generar las URLs firmadas.";
+  }
+}
+
+function formatPrice(value: string | number): string {
+  const amount = Number(value);
+  return Number.isFinite(amount)
+    ? new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" }).format(amount)
+    : String(value);
+}
+
+function formatDate(value: string): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? value
+    : new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeStyle: "short" }).format(date);
+}
+
+function shortName(path: string): string {
+  return path.split("/").pop() ?? path;
+}
+
+const SNIPPET_CREATE = `// 1) Subir las fotos al bucket (usuario demo autenticado en servidor)
+await db.storage.from("${STORAGE_BUCKET}")
+  .upload("tienda/<uuid>/foto.png", bytes, { contentType: file.type });
+
+// 2) Insertar la fila con las rutas
+await db.from("productos").insert({
+  nombre, descripcion, precio,
+  imagenes: ["tienda/<uuid>/foto.png"]
+});`;
+---
+
+<Layout title="Tienda" current="tienda">
+  <header class="page-head">
+    <p class="eyebrow">Runtime Plane · Tienda demo</p>
+    <h1>Tienda de {STORAGE_BUCKET}</h1>
+    <p class="lede">
+      Así ve un cliente las imágenes de un producto y así las carga el administrador: las fotos
+      viven en el bucket <code>{STORAGE_BUCKET}</code> y la tabla <code>productos</code> guarda
+      nombre, precio y las rutas de las imágenes.
+    </p>
+    <div class="pill-row" aria-label="Configuración del ejemplo">
+      <span class="pill">{apiUrl}</span>
+      <span class="pill">bucket: {STORAGE_BUCKET}</span>
+      <span class="pill">{products.length} productos en la tabla</span>
+    </div>
+  </header>
+
+  <div class="stack">
+    {
+      notice && (
+        <div
+          class={`notice notice-${notice.kind}`}
+          role={notice.kind === "error" ? "alert" : "status"}
+        >
+          {notice.text}
+        </div>
+      )
+    }
+
+    {
+      listError && (
+        <div class="notice notice-error" role="alert">
+          <strong>No se pudieron cargar los productos.</strong>
+          <span>{listError}</span>
+        </div>
+      )
+    }
+
+    {
+      signedGenerationError && (
+        <div class="notice notice-warning" role="alert">
+          {signedGenerationError}
+        </div>
+      )
+    }
+
+    <section class="card" aria-labelledby="catalogo-title">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">CATÁLOGO · VISTA CLIENTE</p>
+          <h2 id="catalogo-title">Cinco productos al azar</h2>
+          <p class="hint">Cada visita baraja la tabla y muestra 5 distintos. Las fotos se sirven con URL firmada.</p>
+        </div>
+        <a class="button button-small" href="/tienda">Barajar otra vez</a>
+      </div>
+
+      {
+        catalog.length > 0 ? (
+          <div class="product-grid">
+            {catalog.map((product) => {
+              const signedUrl = catalogSigned.get(product.id) ?? null;
+              const path = product.imagenes[0];
+              return (
+                <article class="product-card">
+                  {signedUrl && path ? (
+                    <a href={`/tienda?producto=${product.id}#destacado`}>
+                      <img src={signedUrl} alt={shortName(path)} loading="lazy" decoding="async" />
+                    </a>
+                  ) : (
+                    <span class="hint">Sin imagen disponible</span>
+                  )}
+                  <div class="product-body">
+                    <h3>{product.nombre}</h3>
+                    <p class="price">{formatPrice(product.precio)}</p>
+                    {product.descripcion ? <p class="hint">{product.descripcion}</p> : null}
+                    <div class="shot-actions">
+                      <a class="button button-small" href={`/tienda?producto=${product.id}#destacado`}>
+                        Ver producto
+                      </a>
+                      {product.imagenes.length > 1 ? (
+                        <span class="status">{product.imagenes.length} fotos</span>
+                      ) : null}
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        ) : !listError ? (
+          <div class="empty">
+            <strong>La tabla está vacía</strong>
+            <span>
+              Siembra productos demo con <code>npm run seed:tienda</code> desde
+              <code>examples/astro-example</code>.
+            </span>
+          </div>
+        ) : null
+      }
+    </section>
+
+    {
+      demoPath && (
+        <section class="card" aria-labelledby="directa-title">
+          <div>
+            <p class="eyebrow">URL DIRECTA · ASÍ EN UNA TIENDA REAL</p>
+            <h2 id="directa-title">La misma foto, sin firma: solo <code>?apikey=</code></h2>
+            <p class="hint">
+              Permanente y cacheable (sin caducidad de 1 h). Funciona porque el bucket es público;
+              en uno privado la API respondería 403.
+            </p>
+          </div>
+          <img
+            class="direct-demo-img"
+            src={directStorageUrl(demoPath)}
+            alt={shortName(demoPath)}
+            loading="lazy"
+            decoding="async"
+          />
+          <p class="signed-url">
+            <code>{apiUrl}/storage/v1/{STORAGE_BUCKET}/…?apikey=db_public_…</code>
+          </p>
+          <p class="hint">
+            <a href={directStorageUrl(demoPath)} target="_blank" rel="noreferrer noopener">
+              Abrir la URL directa
+            </a>{" "}
+            · patrón exacto:{" "}
+            <code>{`…/storage/v1/${STORAGE_BUCKET}/<ruta>?apikey=<clave pública>`}</code>
+          </p>
+          <img
+            class="direct-demo-img"
+            src={slugStorageUrl(demoPath)}
+            alt={shortName(demoPath)}
+            loading="lazy"
+            decoding="async"
+          />
+          <p class="signed-url">
+            <code>{apiUrl}/{STORAGE_PROJECT_SLUG}/storage/v1/{STORAGE_BUCKET}/…</code>
+          </p>
+          <p class="hint">
+            La misma foto por slug: sin `apikey`, permanente y lista para pegar en cualquier
+            navegador.{" "}
+            <a href={slugStorageUrl(demoPath)} target="_blank" rel="noreferrer noopener">
+              Abrir por slug
+            </a>{" "}
+            · solo lectura y solo buckets públicos (en uno privado responde 404).
+          </p>
+        </section>
+      )
+    }
+
+    {
+      featured && (
+        <section class="card" id="destacado" aria-labelledby="destacado-title">
+          <div class="featured-grid">
+            <div>
+              {featured.imagenes.length > 0 ? (
+                <>
+                  <a
+                    id="featured-open"
+                    href={featuredSigned.get(featured.imagenes[0]) ?? "#destacado"}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                  >
+                    <img
+                      id="featured-main"
+                      class="featured-main-img"
+                      src={featuredSigned.get(featured.imagenes[0]) ?? ""}
+                      alt={shortName(featured.imagenes[0])}
+                    />
+                  </a>
+                  <div class="thumbs" role="group" aria-label="Miniaturas del producto">
+                    {featured.imagenes.map((path, index) => {
+                      const signedUrl = featuredSigned.get(path) ?? null;
+                      return signedUrl ? (
+                        <button
+                          type="button"
+                          class="thumb"
+                          data-thumb
+                          data-full={signedUrl}
+                          aria-pressed={index === 0 ? "true" : "false"}
+                          aria-label={`Ver ${shortName(path)}`}
+                        >
+                          <img src={signedUrl} alt="" loading="lazy" decoding="async" />
+                        </button>
+                      ) : null;
+                    })}
+                  </div>
+                </>
+              ) : (
+                <p class="hint">Este producto no tiene imágenes en el bucket.</p>
+              )}
+            </div>
+            <div>
+              <p class="eyebrow">PRODUCTO DESTACADO · VISTA CLIENTE</p>
+              <h2 id="destacado-title">{featured.nombre}</h2>
+              <p class="price price-large">{formatPrice(featured.precio)}</p>
+              {featured.descripcion ? <p>{featured.descripcion}</p> : null}
+              <p class="hint">
+                {featured.imagenes.length}{" "}
+                {featured.imagenes.length === 1 ? "imagen" : "imágenes"} en el bucket{" "}
+                {STORAGE_BUCKET} · cargado el {formatDate(featured.creado_en)}
+              </p>
+              <p class="hint">Pulsa una miniatura para cambiar la foto principal.</p>
+            </div>
+          </div>
+        </section>
+      )
+    }
+
+    <section class="card" id="admin" aria-labelledby="admin-title">
+      <div>
+        <p class="eyebrow">ADMIN · SOLO DEMO LOCAL</p>
+        <h2 id="admin-title">Cargar un producto</h2>
+        <p class="hint">
+          Así trabaja el administrador: sube las fotos al bucket y después inserta la fila con
+          nombre, precio y rutas. En un sistema real esta zona exigiría sesión de propietario;
+          aquí las credenciales viven solo en el servidor del ejemplo.
+        </p>
+      </div>
+      <form class="contact-form" method="POST" action="/tienda" enctype="multipart/form-data">
+        <input type="hidden" name="intent" value="create-product" />
+        <div class="field">
+          <label for="nombre">Nombre</label>
+          <input id="nombre" name="nombre" type="text" required maxlength="120" />
+        </div>
+        <div class="field">
+          <label for="precio">Precio (€)</label>
+          <input id="precio" name="precio" type="number" required min="0.01" step="0.01" />
+        </div>
+        <div class="field field-wide">
+          <label for="descripcion">Descripción <span class="optional">(opcional)</span></label>
+          <textarea id="descripcion" name="descripcion" maxlength="500" rows="3" />
+        </div>
+        <div class="field field-wide">
+          <label for="photos">Fotos del producto (1 a 5)</label>
+          <input id="photos" name="photos" type="file" accept="image/*" multiple required />
+          <p class="hint">Se guardan en <code>tienda/&lt;uuid&gt;/</code> dentro del bucket.</p>
+        </div>
+        <div class="form-actions">
+          <button class="button button-primary" type="submit">Cargar producto</button>
+        </div>
+      </form>
+      <details>
+        <summary>Código SDK usado</summary>
+        <pre class="snippet"><code>{SNIPPET_CREATE}</code></pre>
+      </details>
+    </section>
+
+    <section class="card" aria-labelledby="tabla-title">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">ADMIN · TABLA productos</p>
+          <h2 id="tabla-title">Productos registrados</h2>
+        </div>
+        <span class="count" role="status">
+          {products.length} {products.length === 1 ? "producto" : "productos"}
+        </span>
+      </div>
+
+      {
+        products.length > 0 ? (
+          <div class="table-shell">
+            <table>
+              <caption>Filas de la tabla productos del proyecto {STORAGE_BUCKET}.</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Nombre</th>
+                  <th scope="col">Precio</th>
+                  <th scope="col">Imágenes</th>
+                  <th scope="col" class="col-created">Creado</th>
+                  <th scope="col">Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                {products.map((product) => (
+                  <tr>
+                    <td>
+                      <strong>{product.nombre}</strong>
+                      {product.descripcion ? <span class="row-note">{product.descripcion}</span> : null}
+                    </td>
+                    <td>{formatPrice(product.precio)}</td>
+                    <td>{product.imagenes.length}</td>
+                    <td class="col-created">
+                      <time datetime={product.creado_en}>{formatDate(product.creado_en)}</time>
+                    </td>
+                    <td>
+                      <div class="actions-cell">
+                        <a class="button button-small" href={`/tienda?producto=${product.id}#destacado`}>
+                          Ver
+                        </a>
+                        <form
+                          class="inline-form"
+                          method="POST"
+                          action="/tienda"
+                          data-confirm={`¿Eliminar «${product.nombre}» y sus ${product.imagenes.length} imágenes?`}
+                        >
+                          <input type="hidden" name="intent" value="delete-product" />
+                          <input type="hidden" name="id" value={product.id} />
+                          <button class="button button-small button-danger" type="submit">
+                            Eliminar
+                          </button>
+                        </form>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : !listError ? (
+          <div class="empty">
+            <strong>Sin productos</strong>
+            <span>Usa el formulario de arriba o ejecuta `npm run seed:tienda`.</span>
+          </div>
+        ) : null
+      }
+    </section>
+  </div>
+</Layout>
+
+<script>
+  const main = document.getElementById("featured-main");
+  const open = document.getElementById("featured-open");
+  for (const button of document.querySelectorAll("[data-thumb]")) {
+    button.addEventListener("click", () => {
+      const full = button.getAttribute("data-full");
+      if (!full || !main) return;
+      main.setAttribute("src", full);
+      if (open) open.setAttribute("href", full);
+      for (const other of document.querySelectorAll("[data-thumb]")) {
+        other.setAttribute("aria-pressed", other === button ? "true" : "false");
+      }
+    });
+  }
+</script>
+
+<style>
+  .product-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 1rem;
+    margin-top: 1rem;
+  }
+
+  .product-card {
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface-soft);
+  }
+
+  .product-card img {
+    width: 100%;
+    height: 180px;
+    object-fit: cover;
+    display: block;
+    background: var(--surface-strong);
+  }
+
+  .product-body {
+    display: grid;
+    gap: 0.35rem;
+    padding: 0.85rem;
+  }
+
+  .product-body h3 {
+    margin: 0;
+    font-size: 1.02rem;
+  }
+
+  .price {
+    font-weight: 700;
+    color: var(--accent-strong);
+  }
+
+  .price-large {
+    font-size: 1.5rem;
+  }
+
+  .shot-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    align-items: center;
+  }
+
+  .featured-grid {
+    display: grid;
+    grid-template-columns: 1.35fr 1fr;
+    gap: 1.25rem;
+    align-items: start;
+  }
+
+  .featured-main-img {
+    width: 100%;
+    height: 360px;
+    object-fit: cover;
+    border-radius: var(--radius-md);
+    background: var(--surface-strong);
+    display: block;
+  }
+
+  .thumbs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.6rem;
+  }
+
+  .thumb {
+    padding: 0;
+    border: 2px solid transparent;
+    border-radius: var(--radius-sm);
+    background: none;
+    cursor: pointer;
+    overflow: hidden;
+  }
+
+  .thumb img {
+    width: 76px;
+    height: 56px;
+    object-fit: cover;
+    display: block;
+  }
+
+  .thumb[aria-pressed="true"] {
+    border-color: var(--accent);
+  }
+
+  .snippet {
+    overflow-x: auto;
+    padding: 0.85rem;
+    border-radius: var(--radius-sm);
+    background: var(--surface-strong);
+    font-size: 0.8rem;
+    line-height: 1.5;
+  }
+
+  .direct-demo-img {
+    width: 100%;
+    max-width: 420px;
+    height: 220px;
+    object-fit: cover;
+    border-radius: var(--radius-md);
+    background: var(--surface-strong);
+    display: block;
+  }
+
+  .signed-url {
+    overflow-wrap: anywhere;
+    font-size: 0.85rem;
+  }
+
+  @media (max-width: 56rem) {
+    .featured-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .featured-main-img {
+      height: 260px;
+    }
+  }
+</style>

@@ -1,27 +1,31 @@
 # Matriz de superficie: soportado, latente e histórico
 
-**Vigente desde:** 2026-12-09
+**Vigente desde:** 2026-12-10 (Storage promovido a soportado con flag propio)
 **Fuente de las decisiones:** `PRODUCT.md`, `docs/implementation/admin-minimal-scope.md`
 y `docs/implementation/auth-06-admin.md`.
 
-El producto soportado es el flujo mínimo **más Auth por proyecto, editor SQL y catálogo
-PostgreSQL**:
+El producto soportado es el flujo mínimo **más Auth por proyecto, editor SQL, catálogo
+PostgreSQL y Almacenamiento**:
 
-`Login → Proyectos → PostgreSQL → Tablas/campos/registros → Autenticación → SQL/Catálogo → Conexión → SDK`
+`Login → Proyectos → PostgreSQL → Tablas/campos/registros → Autenticación → SQL/Catálogo → Almacenamiento → Conexión → SDK`
 
-Auth tiene su **propio** interruptor; el resto de capacidades retiradas comparte el flag
-legacy:
+Auth y Storage tienen cada uno su **propio** interruptor; el resto de capacidades
+retiradas comparte el flag legacy:
 
 ```dotenv
 DOMIBASE_ENABLE_AUTH=true               # valor por defecto
+DOMIBASE_ENABLE_STORAGE=false           # valor por defecto (opt-in)
 DOMIBASE_ENABLE_LEGACY_MODULES=false    # valor por defecto
 ```
 
 - `DOMIBASE_ENABLE_AUTH=false`: `/auth/v1` y `/api/v1/projects/{id}/auth/...` **no se
   mapean** y responden `404`; el esquema `auth` de proyectos ya provisionados se conserva.
-- `DOMIBASE_ENABLE_LEGACY_MODULES=false`: las capacidades retiradas (Storage, Functions,
+- `DOMIBASE_ENABLE_STORAGE=false`: `/storage/v1` y `/api/v1/projects/{id}/buckets...`
+  **no se mapean** y responden `404` sin resolver la API key. Al activarlo,
+  `STORAGE_SIGNING_KEY` debe ser un secreto fuerte real (placeholder = error al arrancar).
+- `DOMIBASE_ENABLE_LEGACY_MODULES=false`: las capacidades retiradas (Functions,
   Realtime, Extensiones y Auditoría global) **no se mapean**.
-- Activar cualquiera de los dos a `true` expone solo su superficie; no se mezclan.
+- Activar cualquiera de los interruptores a `true` expone solo su superficie; no se mezclan.
 
 ## 1. Superficie soportada (siempre activa)
 
@@ -43,6 +47,8 @@ DOMIBASE_ENABLE_LEGACY_MODULES=false    # valor por defecto
 | Auth runtime | `POST /auth/v1/register`, `/login`, `/refresh`, `/logout` | — | — | `AuthEndpointsTests`, `RuntimeAuthTests` |
 | Auth admin (Control Plane) | `/api/v1/projects/{id}/auth/users`, `/sessions`, `/roles`, `/permissions`, `/settings`, `/audit` | `AuthSection` | — | `AuthAdminEndpointsTests` |
 | Diagnóstico de provisioning | `GET /api/v1/projects/{id}/provisioning-operations` | — | — | `ProvisioningLifecycleTests` |
+| Storage (Control) | `GET/POST/DELETE /api/v1/projects/{id}/buckets`, objetos vía `.../buckets/{bucketId}/objects`, `.../move`, `.../signed/{*path}` | `BucketsSection` | — | `StorageTests`, `StorageModuleSurfaceTests` |
+| Storage (Runtime) | `GET/POST/GET/DELETE /storage/v1/{bucket}...`, `POST .../move`, URL firmada `POST .../signed/{*path}`, lectura pública por slug `GET /{projectSlug}/storage/v1/{bucket}/{*path}` (solo buckets públicos, sin apikey) | — | `db.storage.from(bucket)` (upload/download/list/move/remove/createSignedUrl) | `StorageTests` |
 
 Notas:
 
@@ -53,12 +59,16 @@ Notas:
 - Auth es superficie soportada: crea usuarios finales por proyecto en el esquema `auth`
   (nunca accesible vía `/rest/v1`) y los administra desde el panel. Ver
   `docs/implementation/auth-06-admin.md`.
+- Storage es superficie soportada tras `DOMIBASE_ENABLE_STORAGE=true`: buckets y objetos
+  se administran desde el panel (Control, sesión del propietario) y vía Runtime/SDK con
+  la `apikey` del proyecto. Buckets privados exigen usuario autenticado o URL firmada.
+  Las URL firmadas incluyen `&project=` (integrado en el HMAC) y se abren sin `apikey`
+  directamente en el navegador; con `apikey` presente, manda el proyecto de la clave.
 
 ## 2. Superficie latente (código conservado, apagada por defecto)
 
 | Capacidad | Rutas que se apagan | SDK | Componente sin montar | Tests legacy |
 |---|---|---|---|---|
-| Storage | `/storage/v1/{bucket}...`, `/api/v1/projects/{id}/buckets` | `deferred/storage.ts` | `BucketsSection` | `StorageTests` |
 | Functions | `/functions/v1/{name}`, `/api/v1/projects/{id}/functions` | `deferred/functions.ts` | `FunctionsSection` | `FunctionsTests` |
 | Realtime | Hub `/realtime/v1` | `deferred/realtime.ts` | — | `RealtimeTests` |
 | Extensiones | `GET/POST/DELETE /api/v1/projects/{id}/extensions` | — | `ExtensionsSection` | `ExtensionTests` |
@@ -66,9 +76,11 @@ Notas:
 
 Con el flag legacy apagado:
 
-- `RuntimeResolutionMiddleware` no resuelve API keys en `/storage/v1`, `/functions/v1`
+- `RuntimeResolutionMiddleware` no resuelve API keys en `/functions/v1`
   ni `/realtime/v1`: la petición muere en 404 sin tocar la base de control.
-- El provisioning de proyectos nuevos **omite** el esquema de Storage/Functions/Realtime.
+- El provisioning de proyectos nuevos **omite** el esquema de Functions/Realtime.
+  Storage no necesita esquema en la base del proyecto: los metadatos viven en
+  `domibase_control` y los bytes en el filesystem (`STORAGE_ROOT/{projectId}/...`).
 - Los proyectos ya provisionados no se modifican.
 
 ## 3. Código histórico (no es superficie)
@@ -97,6 +109,9 @@ dotnet test backend/tests/DomiBase.SecurityTests --filter "Category!=Legacy"
 # Auth admin por proyecto
 dotnet test backend/tests/DomiBase.IntegrationTests --filter "FullyQualifiedName~AuthAdminEndpointsTests"
 
+# Storage (superficie soportada; el fixture activa DOMIBASE_ENABLE_STORAGE=true)
+dotnet test backend/tests/DomiBase.IntegrationTests --filter "FullyQualifiedName~Storage"
+
 # Panel: unitarios, tipos y build con cabeceras anti-framing
 npm test --prefix frontend/admin
 npm run check --prefix frontend/admin
@@ -114,6 +129,8 @@ dotnet test backend/tests/DomiBase.SecurityTests --filter "Category=Legacy"
 Evidencia específica del flag:
 
 - `LegacySurfaceTests`: las rutas retiradas devuelven 404 y las soportadas siguen respondiendo.
+- `StorageModuleTests` / `StorageModuleSurfaceTests`: `DOMIBASE_ENABLE_STORAGE` decide el
+  mapeo de buckets (Control) y `/storage/v1` (Runtime); apagado → 404, encendido → mapeado.
 - `AuthModuleTests`: `DOMIBASE_ENABLE_AUTH` decide el mapeo de `/auth/v1` y admin auth.
 - `AuthAdminEndpointsTests`: usuarios, sesiones, roles/permisos, settings y auditoría reales.
 - `ProvisioningLifecycleTests`: el esquema `auth` (v2) existe y es idempotente al reprovisionar.

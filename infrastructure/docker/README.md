@@ -39,13 +39,16 @@ Ningún secreto se incluye en la imagen. El contenedor debe recibir, como variab
 | `RUNTIME_RATE_LIMIT_PERMITS`, `RUNTIME_RATE_LIMIT_WINDOW_SECONDS` | No | Límites del Runtime. |
 | `DOMIBASE_CORS_ORIGINS` | No | Orígenes separados por comas; CORS no es autorización. |
 | `DOMIBASE_ENABLE_AUTH` | No | `true` por defecto: `/auth/v1` y admin Auth por proyecto. |
-| `DOMIBASE_ENABLE_LEGACY_MODULES` | No | `false` por defecto: Storage, Functions, Realtime, Extensiones y Auditoría global no se mapean. Ver `docs/implementation/scope-matrix.md`. |
+| `DOMIBASE_ENABLE_STORAGE` | No | `false` por defecto: buckets/objetos (Control, Runtime y ruta pública por slug) no se mapean. Al activarlo, `STORAGE_SIGNING_KEY` debe ser un secreto fuerte real. |
+| `STORAGE_SIGNING_KEY` | Sí si Storage está activo | Firma las URLs firmadas. Si falta o es un placeholder, la API no arranca con Storage activado. |
+| `STORAGE_ROOT` / `STORAGE_MAX_OBJECT_SIZE_BYTES` | No | Raíz de archivos en el contenedor (el Compose local usa el volumen `domibase_storage` en `/app/storage`) y límite por objeto (10 MB por defecto). |
+| `DOMIBASE_ENABLE_LEGACY_MODULES` | No | `false` por defecto: Functions, Realtime, Extensiones y Auditoría global no se mapean. Ver `docs/implementation/scope-matrix.md`. |
 | `ASPNETCORE_URLS` | No | Ya definida como `http://+:8080`. |
 
 Generación, rotación con solapamiento, respaldo y recuperación de los secretos maestros:
 `docs/implementation/master-keys-runbook.md`.
 
-La API carga `.env` **solo en desarrollo**; en el contenedor se deben usar variables de entorno reales, no un archivo `.env` montado con secretos. En el stack local, Compose usa `env_file: .env` y sobrescribe las cadenas de conexión y `RUNTIME_DB_HOST` para apuntar a `postgres:5432` dentro de `domibase_net`.
+La API carga `.env` **solo en desarrollo**; en el contenedor se deben usar variables de entorno reales, no un archivo `.env` montado con secretos. En el stack local, Compose usa `env_file: .env`, sobrescribe las cadenas de conexión y `RUNTIME_DB_HOST` para apuntar a `postgres:5432` dentro de `domibase_net`, pasa `DOMIBASE_ENABLE_STORAGE` (defecto `false`) y monta el volumen `domibase_storage` en `STORAGE_ROOT=/app/storage`.
 
 ## Construcción y publicación
 

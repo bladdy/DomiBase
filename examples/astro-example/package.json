@@ -12,11 +12,13 @@
     "build": "astro build",
     "preview": "astro preview",
     "check": "astro check",
+    "seed:storage": "node scripts/seed-storage.mjs",
+    "seed:tienda": "node scripts/seed-tienda.mjs",
     "start": "node --env-file-if-exists=.env ./dist/server/entry.mjs"
   },
   "dependencies": {
     "@astrojs/node": "^11.1.13",
-    "@domibase/client": "^0.1.3",
+    "@domibase/client": "file:../../packages/client",
     "astro": "^7.4.12"
   },
   "devDependencies": {

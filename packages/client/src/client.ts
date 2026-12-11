@@ -1,5 +1,6 @@
 import { DomiBaseError } from "./errors.js";
 import { QueryBuilderImpl, type QueryBuilder } from "./query-builder.js";
+import { StorageClientImpl, type StorageClient } from "./storage.js";
 import { HttpTransport, type NormalizedConfig } from "./transport.js";
 import type { DomiBaseConfig, Row } from "./types.js";
 
@@ -9,6 +10,7 @@ const MAX_TABLE_LENGTH = 63;
 
 export interface DomiBaseClient {
   from<TRow extends Row = Row>(table: string): QueryBuilder<TRow>;
+  readonly storage: StorageClient;
 }
 
 export function createClient(config: DomiBaseConfig): DomiBaseClient {
@@ -18,7 +20,8 @@ export function createClient(config: DomiBaseConfig): DomiBaseClient {
   return {
     from<TRow extends Row = Row>(table: string): QueryBuilder<TRow> {
       return QueryBuilderImpl.create<TRow>(transport, normalizeTable(table));
-    }
+    },
+    storage: new StorageClientImpl(transport)
   };
 }
 

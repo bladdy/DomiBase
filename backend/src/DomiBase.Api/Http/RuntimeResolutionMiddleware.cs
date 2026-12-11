@@ -20,11 +20,16 @@ public sealed class RuntimeResolutionMiddleware(RequestDelegate next, IConfigura
         "/auth/v1"
     ];
 
+    // Storage is a supported surface with its own switch (DOMIBASE_ENABLE_STORAGE).
+    private static readonly string[] StorageRuntimePrefixes =
+    [
+        "/storage/v1"
+    ];
+
     // Retired runtime areas. Only resolved while legacy modules are enabled so a disabled
     // route never touches an API key or the control database.
     private static readonly string[] LegacyRuntimePrefixes =
     [
-        "/storage/v1",
         "/functions/v1",
         "/realtime/v1"
     ];
@@ -38,6 +43,11 @@ public sealed class RuntimeResolutionMiddleware(RequestDelegate next, IConfigura
         if (AuthModule.IsEnabled(configuration[AuthModule.ConfigurationKey]))
         {
             prefixes.AddRange(AuthRuntimePrefixes);
+        }
+
+        if (StorageModule.IsEnabled(configuration[StorageModule.ConfigurationKey]))
+        {
+            prefixes.AddRange(StorageRuntimePrefixes);
         }
 
         if (LegacyModules.IsEnabled(configuration[LegacyModules.ConfigurationKey]))

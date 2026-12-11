@@ -62,10 +62,115 @@ public sealed class StorageService(
         Guid bucketId,
         CancellationToken cancellationToken = default)
     {
+        var bucket = await ResolveBucketForControlAsync(projectId, bucketId, cancellationToken);
+        if (bucket is null)
+        {
+            return StorageResult<bool>.Fail("BUCKET_NOT_FOUND", "Bucket not found.");
+        }
+
+        // Borrar también los archivos físicos: la cascada EF solo limpia metadatos.
+        var objects = await repository.ListObjectsAsync(bucket.Id, null, cancellationToken);
+        foreach (var obj in objects)
+        {
+            await backend.DeleteAsync(projectId, bucket.Name, obj.Path, cancellationToken);
+        }
+
         var deleted = await repository.DeleteBucketAsync(projectId, bucketId, cancellationToken);
         return deleted
             ? StorageResult<bool>.Ok(true)
             : StorageResult<bool>.Fail("BUCKET_NOT_FOUND", "Bucket not found.");
+    }
+
+    // Operaciones de la Control Plane (panel del propietario). La autorización es la
+    // sesión administrativa, no el rol público/autenticado del Runtime: se delega en
+    // los métodos por nombre con isAuthenticated: true tras resolver el bucket del proyecto.
+
+    public async Task<StorageResult<IReadOnlyList<StorageObject>>> ListObjectsForControlAsync(
+        Guid projectId,
+        Guid bucketId,
+        string? prefix,
+        CancellationToken cancellationToken = default)
+    {
+        var bucket = await ResolveBucketForControlAsync(projectId, bucketId, cancellationToken);
+        if (bucket is null)
+        {
+            return StorageResult<IReadOnlyList<StorageObject>>.Fail("BUCKET_NOT_FOUND", "Bucket not found.");
+        }
+
+        return await ListObjectsAsync(projectId, bucket.Name, prefix, isAuthenticated: true, cancellationToken);
+    }
+
+    public async Task<StorageResult<StorageObject>> UploadForControlAsync(
+        Guid projectId,
+        Guid bucketId,
+        string path,
+        string? contentType,
+        Stream content,
+        CancellationToken cancellationToken = default)
+    {
+        var bucket = await ResolveBucketForControlAsync(projectId, bucketId, cancellationToken);
+        if (bucket is null)
+        {
+            return StorageResult<StorageObject>.Fail("BUCKET_NOT_FOUND", "Bucket not found.");
+        }
+
+        return await UploadAsync(projectId, bucket.Name, path, contentType, content, isAuthenticated: true, cancellationToken);
+    }
+
+    public async Task<StorageResult<Stream?>> DownloadForControlAsync(
+        Guid projectId,
+        Guid bucketId,
+        string path,
+        CancellationToken cancellationToken = default)
+    {
+        var bucket = await ResolveBucketForControlAsync(projectId, bucketId, cancellationToken);
+        if (bucket is null)
+        {
+            return StorageResult<Stream?>.Fail("BUCKET_NOT_FOUND", "Bucket not found.");
+        }
+
+        return await DownloadAsync(projectId, bucket.Name, path, isAuthenticated: true, cancellationToken);
+    }
+
+    public async Task<StorageResult<bool>> DeleteObjectForControlAsync(
+        Guid projectId,
+        Guid bucketId,
+        string path,
+        CancellationToken cancellationToken = default)
+    {
+        var bucket = await ResolveBucketForControlAsync(projectId, bucketId, cancellationToken);
+        if (bucket is null)
+        {
+            return StorageResult<bool>.Fail("BUCKET_NOT_FOUND", "Bucket not found.");
+        }
+
+        return await DeleteAsync(projectId, bucket.Name, path, isAuthenticated: true, cancellationToken);
+    }
+
+    public async Task<StorageResult<string>> CreateSignedUrlForControlAsync(
+        Guid projectId,
+        Guid bucketId,
+        string path,
+        TimeSpan expiresIn,
+        CancellationToken cancellationToken = default)
+    {
+        var bucket = await ResolveBucketForControlAsync(projectId, bucketId, cancellationToken);
+        if (bucket is null)
+        {
+            return StorageResult<string>.Fail("BUCKET_NOT_FOUND", "Bucket not found.");
+        }
+
+        return CreateSignedUrl(projectId, bucket.Name, path, expiresIn);
+    }
+
+    private async Task<StorageBucket?> ResolveBucketForControlAsync(
+        Guid projectId,
+        Guid bucketId,
+        CancellationToken cancellationToken)
+    {
+        var bucket = await repository.GetBucketAsync(bucketId, cancellationToken);
+        // Un bucket de otro proyecto es indistinguible de uno inexistente.
+        return bucket is not null && bucket.ProjectId == projectId ? bucket : null;
     }
 
     public async Task<StorageResult<IReadOnlyList<StorageObject>>> ListObjectsAsync(
@@ -219,6 +324,113 @@ public sealed class StorageService(
         return StorageResult<bool>.Ok(true);
     }
 
+    public async Task<StorageResult<StorageObject>> MoveAsync(
+        Guid projectId,
+        string bucketName,
+        string? from,
+        string? to,
+        bool overwrite,
+        bool isAuthenticated,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(from) || string.IsNullOrWhiteSpace(to))
+        {
+            return StorageResult<StorageObject>.Fail("INVALID_OBJECT_PATH", "Object path is invalid.");
+        }
+
+        var normalizedFrom = NormalizeObjectPath(from);
+        if (normalizedFrom.Succeeded == false)
+        {
+            return StorageResult<StorageObject>.Fail(normalizedFrom.Code, normalizedFrom.Message);
+        }
+
+        var normalizedTo = NormalizeObjectPath(to);
+        if (normalizedTo.Succeeded == false)
+        {
+            return StorageResult<StorageObject>.Fail(normalizedTo.Code, normalizedTo.Message);
+        }
+
+        if (string.Equals(normalizedFrom.Value, normalizedTo.Value, StringComparison.Ordinal))
+        {
+            return StorageResult<StorageObject>.Fail("INVALID_MOVE", "Source and destination paths must be different.");
+        }
+
+        var bucket = await repository.FindBucketAsync(projectId, bucketName, cancellationToken);
+        if (bucket is null)
+        {
+            return StorageResult<StorageObject>.Fail("BUCKET_NOT_FOUND", "Bucket not found.");
+        }
+
+        if (!CanWrite(bucket, isAuthenticated))
+        {
+            return StorageResult<StorageObject>.Fail("FORBIDDEN", "Not authorized to move objects in this bucket.");
+        }
+
+        var source = await repository.FindObjectAsync(bucket.Id, normalizedFrom.Value!, cancellationToken);
+        if (source is null)
+        {
+            return StorageResult<StorageObject>.Fail("OBJECT_NOT_FOUND", "Object not found.");
+        }
+
+        var destination = await repository.FindObjectAsync(bucket.Id, normalizedTo.Value!, cancellationToken);
+        if (destination is not null && !overwrite)
+        {
+            return StorageResult<StorageObject>.Fail("OBJECT_ALREADY_EXISTS", "An object already exists at the destination path.");
+        }
+
+        bool moved;
+        try
+        {
+            moved = await backend.MoveAsync(
+                projectId,
+                bucket.Name,
+                normalizedFrom.Value!,
+                bucket.Name,
+                normalizedTo.Value!,
+                overwrite,
+                cancellationToken);
+        }
+        catch (StorageException exception)
+        {
+            return StorageResult<StorageObject>.Fail(exception.Code, exception.Message);
+        }
+
+        if (!moved)
+        {
+            return StorageResult<StorageObject>.Fail("OBJECT_NOT_FOUND", "Object not found.");
+        }
+
+        var movedObject = new StorageObject
+        {
+            BucketId = bucket.Id,
+            Path = normalizedTo.Value!,
+            ContentType = source.ContentType,
+            Size = source.Size,
+            Etag = source.Etag
+        };
+
+        var stored = await repository.UpsertObjectAsync(movedObject, cancellationToken);
+        await repository.DeleteObjectAsync(bucket.Id, normalizedFrom.Value!, cancellationToken);
+        return StorageResult<StorageObject>.Ok(stored);
+    }
+
+    public async Task<StorageResult<StorageObject>> MoveForControlAsync(
+        Guid projectId,
+        Guid bucketId,
+        string? from,
+        string? to,
+        bool overwrite,
+        CancellationToken cancellationToken = default)
+    {
+        var bucket = await ResolveBucketForControlAsync(projectId, bucketId, cancellationToken);
+        if (bucket is null)
+        {
+            return StorageResult<StorageObject>.Fail("BUCKET_NOT_FOUND", "Bucket not found.");
+        }
+
+        return await MoveAsync(projectId, bucket.Name, from, to, overwrite, isAuthenticated: true, cancellationToken);
+    }
+
     public StorageResult<string> CreateSignedUrl(
         Guid projectId,
         string bucketName,
@@ -243,6 +455,10 @@ public sealed class StorageService(
         builder.Append($"/storage/v1/{HttpUtility.UrlEncode(bucketName)}/{normalizedPath.Value!}");
         builder.Append($"?expires={expiresAt.ToUnixTimeSeconds()}");
         builder.Append($"&signature={signature}");
+        // The project id is already inside the HMAC payload; including it in the
+        // query lets the Runtime validate the signature without an API key (for
+        // example when the URL is opened directly in a browser).
+        builder.Append($"&project={projectId:N}");
 
         return StorageResult<string>.Ok(builder.ToString());
     }

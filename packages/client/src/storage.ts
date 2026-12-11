@@ -39,12 +39,19 @@ export interface StorageSignedUrlOptions {
   signal?: AbortSignal;
 }
 
+export interface StorageMoveOptions {
+  /** Replace the destination when it already exists. Defaults to false. */
+  overwrite?: boolean;
+  signal?: AbortSignal;
+}
+
 /** A bucket-scoped handle returned by `db.storage.from(name)`. */
 export interface StorageBucketClient {
   upload(path: string, body: Blob | ArrayBuffer | ArrayBufferView | string, options?: StorageUploadOptions): Promise<DomiBaseResponse<StorageObject>>;
   download(path: string, options?: { signal?: AbortSignal }): Promise<DomiBaseResponse<Blob>>;
   list(options?: StorageListOptions): Promise<DomiBaseResponse<StorageObject[]>>;
   remove(paths: string[], options?: StorageRemoveOptions): Promise<DomiBaseResponse<boolean>>;
+  move(from: string, to: string, options?: StorageMoveOptions): Promise<DomiBaseResponse<StorageObject>>;
   createSignedUrl(path: string, options?: StorageSignedUrlOptions): Promise<DomiBaseResponse<SignedUrl>>;
 }
 
@@ -177,6 +184,25 @@ class StorageBucketClientImpl implements StorageBucketClient {
       : { data: null, error: firstError, count: null };
   }
 
+  async move(
+    from: string,
+    to: string,
+    options: StorageMoveOptions = {}
+  ): Promise<DomiBaseResponse<StorageObject>> {
+    const safeFrom = normalizePath(from);
+    const safeTo = normalizePath(to);
+
+    const request: WireRequest = {
+      method: "POST",
+      path: `/storage/v1/${encodeURIComponent(this.bucket)}/move`,
+      query: new URLSearchParams(),
+      body: { from: safeFrom, to: safeTo, overwrite: options.overwrite ?? false },
+      ...(options.signal ? { signal: options.signal } : {})
+    };
+
+    return this.transport.send<StorageObject>(request);
+  }
+
   async createSignedUrl(
     path: string,
     options: StorageSignedUrlOptions = {}
@@ -194,7 +220,16 @@ class StorageBucketClientImpl implements StorageBucketClient {
       ...(options.signal ? { signal: options.signal } : {})
     };
 
-    return this.transport.send<SignedUrl>(request);
+    const result = await this.transport.send<SignedUrl>(request);
+    if (result.data === null) {
+      return result;
+    }
+
+    return {
+      data: { url: this.transport.absoluteUrl(result.data.url) },
+      error: result.error,
+      count: result.count ?? null
+    };
   }
 }
 

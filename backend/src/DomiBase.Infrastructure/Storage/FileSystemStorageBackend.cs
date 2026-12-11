@@ -160,6 +160,60 @@ public sealed class FileSystemStorageBackend : IStorageBackend
         }
     }
 
+    public Task<bool> MoveAsync(
+        Guid projectId,
+        string sourceBucket,
+        string sourcePath,
+        string destinationBucket,
+        string destinationPath,
+        bool overwrite,
+        CancellationToken cancellationToken = default)
+    {
+        var source = ResolvePath(projectId, sourceBucket, sourcePath);
+        var destination = ResolvePath(projectId, destinationBucket, destinationPath);
+
+        if (!File.Exists(source))
+        {
+            return Task.FromResult(false);
+        }
+
+        if (File.Exists(destination) && !overwrite)
+        {
+            throw new StorageException(
+                "OBJECT_ALREADY_EXISTS",
+                "An object already exists at the destination path.");
+        }
+
+        try
+        {
+            var directory = Path.GetDirectoryName(destination)!;
+            if (!Directory.Exists(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            File.Move(source, destination, overwrite: overwrite);
+            DeleteEmptyDirectories(Path.GetDirectoryName(source)!);
+            return Task.FromResult(true);
+        }
+        catch (IOException exception) when (!overwrite && File.Exists(destination))
+        {
+            throw new StorageException(
+                "OBJECT_ALREADY_EXISTS",
+                "An object already exists at the destination path.", exception);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(
+                exception,
+                "Failed to move storage object {ProjectId}/{SourceBucket}/{SourcePath} to {DestinationBucket}/{DestinationPath}.",
+                projectId, sourceBucket, sourcePath, destinationBucket, destinationPath);
+            throw new StorageException(
+                "MOVE_FAILED",
+                "The object could not be moved.", exception);
+        }
+    }
+
     private string ResolvePath(Guid projectId, string bucket, string path)
     {
         // Prevent directory traversal: reject any path segment that escapes the bucket.

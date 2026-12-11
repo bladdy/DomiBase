@@ -1,3 +1,4 @@
+using DomiBase.Application.Configuration;
 using DomiBase.Application.Storage;
 using DomiBase.Infrastructure.Persistence;
 using Microsoft.Extensions.Configuration;
@@ -34,9 +35,20 @@ public static class StorageServiceCollectionExtensions
         }
 
         var signingKey = configuration["STORAGE_SIGNING_KEY"];
+        var storageEnabled = StorageModule.IsEnabled(configuration[StorageModule.ConfigurationKey]);
+        var isPlaceholder = string.IsNullOrWhiteSpace(signingKey) ||
+            signingKey.Equals("change-me-storage-signing-key", StringComparison.Ordinal) ||
+            signingKey.Equals("domibase-storage-local-signing-key-change-me", StringComparison.Ordinal);
+
+        if (storageEnabled && isPlaceholder)
+        {
+            throw new InvalidOperationException(
+                "STORAGE_SIGNING_KEY must be set to a strong secret generated outside Git when DOMIBASE_ENABLE_STORAGE=true.");
+        }
+
         if (string.IsNullOrWhiteSpace(signingKey))
         {
-            // Fallback to a derived key for local development only. In production this must be set explicitly.
+            // Fallback when Storage stays disabled: options are registered but unused.
             signingKey = "domibase-storage-local-signing-key-change-me";
         }
 

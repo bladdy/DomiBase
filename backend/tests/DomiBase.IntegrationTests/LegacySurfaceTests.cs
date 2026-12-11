@@ -12,7 +12,6 @@ public class LegacySurfaceTests(DomiBaseWebApplicationFactory factory)
     : IClassFixture<DomiBaseWebApplicationFactory>
 {
     [Theory]
-    [InlineData("GET", "/storage/v1/bucket/file.txt")]
     [InlineData("POST", "/functions/v1/anything")]
     [InlineData("POST", "/realtime/v1/negotiate")]
     public async Task RetiredRuntimeRoutes_AreNotMapped(string method, string path)

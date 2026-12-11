@@ -2,7 +2,7 @@
 interface Props {
   title: string;
   description?: string;
-  current?: "inicio" | "diagnostico";
+  current?: "inicio" | "diagnostico" | "storage" | "tienda";
 }
 
 const {
@@ -38,6 +38,8 @@ const year = new Date().getFullYear();
 
         <nav aria-label="Navegación principal">
           <a href="/" aria-current={current === "inicio" ? "page" : undefined}>Contactos</a>
+          <a href="/storage" aria-current={current === "storage" ? "page" : undefined}>Almacenamiento</a>
+          <a href="/tienda" aria-current={current === "tienda" ? "page" : undefined}>Tienda</a>
           <a href="/diagnostico" aria-current={current === "diagnostico" ? "page" : undefined}>
             Diagnóstico
           </a>
